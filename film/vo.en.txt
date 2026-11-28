@@ -1,0 +1,32 @@
+AIRLOCK — voice-over (EN), timecodes mm:ss.f at 30 fps. Optional: the owner records it.
+
+[00:01.0 - 00:08.5]  Scene 1 · Noise
+Every company now has models, tools, data and agents. Each one powerful. None of them working together.
+
+[00:10.0 - 00:18.5]  Scene 2 · The Ring
+Airlock is the infrastructure that brings them together, and lets them act.
+
+[00:21.8 - 00:41.0]  Scene 3 · The stack
+Models you choose. [00:21.8]
+A runtime that isolates code and runs jobs on schedule. [00:25.8]
+Apps that bring their own tools and data. [00:29.5]
+One assistant that can use all of them. [00:33.2]
+And a permission layer that every single action passes through. [00:36.9]
+
+[00:43.0 - 01:01.0]  Scene 4 · Real product
+Your team sees one workspace. [00:43.0]
+You ask in plain language. [00:48.0]
+The assistant chooses the right app and calls it, [00:53.5]
+and every app keeps its own interface. [00:58.0]
+
+[01:03.0 - 01:19.0]  Scene 5 · Autonomy
+Scheduled jobs gather what changed overnight. The agent prepares the work. [01:03.0]
+And nothing irreversible happens without a person saying yes. [01:12.0]
+
+[01:21.0 - 01:31.0]  Scene 6 · Infrastructure
+Change the model without rewriting anything. [01:21.0]
+Every release pinned, every service in a container, [01:25.0]
+running on your own hardware. [01:29.0]
+
+[01:33.0 - 01:39.0]  Scene 7 · Finale
+Airlock. One infrastructure. Unlimited intelligence.
