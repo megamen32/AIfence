@@ -31,7 +31,6 @@ func newAgent() *agentsdk.Agent {
 		AuthParams:        map[string]string{"audience": "api.atlassian.com", "prompt": "consent"},
 		AuthInjection:     agentsdk.AuthInjection{Type: agentsdk.AuthInjectBearer},
 		BindingMode:       agentsdk.BindingPerUser,
-		Headers:           map[string]string{"Accept": "application/json"},
 		SetupInstructions: "Select the approved Atlassian OAuth 2.0 connection in Airlock and authorize your Jira site. The OAuth application needs the read:jira-work and offline_access scopes, audience api.atlassian.com, and prompt consent. Use the exact callback URL supplied by Airlock. Airlock stores and refreshes the credentials.",
 		LLMHint:           "Use the typed Jira tools. Site IDs come from /oauth/token/accessible-resources. Jira REST paths use /ex/jira/{cloudId}/rest/api/3/. Only read scopes are requested.",
 	})
