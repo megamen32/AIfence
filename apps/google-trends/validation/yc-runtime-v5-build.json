@@ -36,5 +36,11 @@
   ],
   "resource_slot": "hasdata_google_trends",
   "live_provider_readback": "pending_on_isolated_replica",
-  "existing_release_locks_changed": false
+  "existing_release_locks_changed": false,
+  "input_description_regression": {
+    "success": true,
+    "exit_code": 0,
+    "seconds": 27.7,
+    "regression_failed_before_fix": true
+  }
 }

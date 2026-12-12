@@ -51,3 +51,26 @@ func TestOfflineManifestDeclaresPrivateTypedToolsAndHeaderAuth(t *testing.T) {
 		}
 	}
 }
+
+func TestToolInputDescriptionsAreDiscoverable(t *testing.T) {
+	for _, tool := range newAgent().Manifest().Tools {
+		var schema map[string]any
+		if err := json.Unmarshal(tool.InputSchema, &schema); err != nil {
+			t.Fatal(err)
+		}
+		properties, ok := schema["properties"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: missing input properties", tool.Name)
+		}
+		for _, name := range []string{"terms", "geo", "from", "to", "property", "category", "region"} {
+			property, ok := properties[name].(map[string]any)
+			if !ok {
+				t.Fatalf("%s: missing parameter %s", tool.Name, name)
+			}
+			description, _ := property["description"].(string)
+			if description == "" {
+				t.Errorf("%s.%s: missing description for chat discovery", tool.Name, name)
+			}
+		}
+	}
+}
