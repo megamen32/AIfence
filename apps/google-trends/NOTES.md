@@ -19,3 +19,11 @@
 ## UI redesign acceptance
 
 The independent offline browser review passed 8 of 8 interaction checks with no page errors and no provider requests. Desktop 1440 px and mobile 375 px screenshots were reviewed; the desktop form is 206.5 px tall and the mobile axis labels remain 12 px. Final SDK build and the scoped project placeholder lint passed. The compact source/validation receipt is validation/ui-redesign.json. The live deployment and one final source-backed UI request are handled separately by the release operator.
+
+## YC replica compatibility (2026-12-12)
+
+- This candidate uses the published agentsdk v0.15.0 and Go1.26.12 for the new Airlock app-runtime.v5 replica.
+- Existing native M1 and AIfence release locks remain unchanged.
+- The same HasData service, typed tools and real data WebUI are preserved. No fabricated trends or token counters are introduced.
+- Provider requests still require the caller-authorized native hasdata_google_trends binding.
+- Native SDK update and build passed on2026-12-12: generated UI, all Go suites, compiled binary and offline runtime-v5 manifest. Live resource binding and provider readback are a separate deployment gate.

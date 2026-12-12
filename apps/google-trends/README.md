@@ -5,7 +5,7 @@ Standalone source application in apps/google-trends. It does not change AIfence 
 Two entry points share the same provider:
 
 - **Mac raw MCP:** a stdio launcher for the ready HasData Google Trends MCP. It preserves the provider tool and protocol.
-- **Airlock app:** an SDK v0.11.0 UI and three typed tools with validation, explicit source states, and a consistent comparison scale. It uses a native resource binding and the SDK MCP proxy.
+- **Airlock app:** an SDK v0.15.0 UI and three typed tools with validation, explicit source states, and a consistent comparison scale. It uses a native resource binding and the SDK MCP proxy.
 
 ## What a product director can investigate
 
@@ -87,7 +87,7 @@ Data rules:
 
 Statuses: ok, credentials_required, rate_limited, quota_exhausted, access_denied, invalid_input, unavailable_period, insufficient_data, upstream_error, invalid_provider_response. Errors have fixed public messages and do not echo upstream payloads or secrets.
 
-The UI and typed tools call the same trends.Service. The UI uses SDK-bundled htmx, templ, DaisyUI, and Lucide. It makes no provider requests on GET or automatic refresh.
+The UI and typed tools call the same trends.Service. The UI uses SDK-bundled htmx, templ, DaisyUI, and Lucide. A plain GET opens the form without a provider request. A GET deep link with q and the selected filters runs the same service and renders the result; refreshing that deep link makes another provider request.
 
 ## Interactive research screen
 
@@ -103,11 +103,11 @@ For offline browser QA only, the opt-in TestRenderExplorerInteractionFixtures re
 
 ## SDK build and tests
 
-Go 1.26.11 is selected by go.mod. On the current Mac it is already cached at /Users/user/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.11.darwin-arm64/bin/go.
+This YC candidate selects Go 1.26.12 and the published SDK v0.15.0 for Airlock app-runtime.v5. Existing M1 and AIfence release locks remain unchanged; deploy this candidate only to the compatible YC replica.
 
 ```sh
-go tool air toolchain install
-go tool air build
+go tool airlock toolchain install
+go tool airlock build
 node --test mcp/runtime-config.test.mjs
 ```
 
