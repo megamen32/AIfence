@@ -27,3 +27,4 @@ The independent offline browser review passed 8 of 8 interaction checks with no 
 - The same HasData service, typed tools and real data WebUI are preserved. No fabricated trends or token counters are introduced.
 - Provider requests still require the caller-authorized native hasdata_google_trends binding.
 - Native SDK update and build passed on2026-12-12: generated UI, all Go suites, compiled binary and offline runtime-v5 manifest. Live resource binding and provider readback are a separate deployment gate.
+- Corrected the seven query-field description tags to the installed schema adapter; a canonical manifest regression failed before the fix and the full native build passed afterward.

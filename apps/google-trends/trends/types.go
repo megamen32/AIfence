@@ -1,13 +1,13 @@
 package trends
 
 type Query struct {
-	Terms    []string `json:"terms" jsonschema:"description=Public product names or search terms; compare 2–5, related queries one."`
-	Geo      string   `json:"geo" jsonschema:"description=Google Trends location code; empty means worldwide."`
-	From     string   `json:"from,omitempty" jsonschema:"description=Inclusive YYYY-MM-DD start; omit both dates for the last 12 complete months."`
-	To       string   `json:"to,omitempty" jsonschema:"description=Inclusive YYYY-MM-DD end."`
-	Property string   `json:"property,omitempty" jsonschema:"description=web (default), youtube, news, images or froogle."`
-	Category string   `json:"category,omitempty" jsonschema:"description=Numeric Google Trends category, default 0."`
-	Region   string   `json:"region,omitempty" jsonschema:"description=Geography only: country, region, dma or city."`
+	Terms    []string `json:"terms" description:"Public product names or search terms; compare 2–5, related queries one."`
+	Geo      string   `json:"geo" description:"Google Trends location code; empty means worldwide."`
+	From     string   `json:"from,omitempty" description:"Inclusive YYYY-MM-DD start; omit both dates for the last 12 complete months."`
+	To       string   `json:"to,omitempty" description:"Inclusive YYYY-MM-DD end."`
+	Property string   `json:"property,omitempty" description:"web (default), youtube, news, images or froogle."`
+	Category string   `json:"category,omitempty" description:"Numeric Google Trends category, default 0."`
+	Region   string   `json:"region,omitempty" description:"Geography only: country, region, dma or city."`
 }
 type Request struct {
 	Terms           []string `json:"terms"`
