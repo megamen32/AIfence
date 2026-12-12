@@ -1,0 +1,32 @@
+package views
+
+import "github.com/airlockrun/agentsdk"
+import "github.com/airlockrun/agentsdk/lucide"
+
+templ Layout(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<meta name="htmx-config" content='{"noSwap":[204,304,401]}'/>
+			<title>{ title } · Jira</title>
+			<link rel="stylesheet" href={ AppCSSPath }/>
+			<script src={ agentsdk.Assets.HTMX }></script>
+			@agentsdk.WebUI(agentsdk.WebUIOptions{})
+		</head>
+		<body class="min-h-screen">
+			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn">Skip to content</a>
+			<header data-airlock-standalone-only class="border-b border-base-300 bg-base-100 px-5 py-3">
+				<div class="mx-auto flex max-w-[1360px] items-center gap-2.5">
+					@lucide.Icon("layers", "size-5 shrink-0")
+					<span class="text-sm font-semibold tracking-tight">Jira</span>
+					<span class="text-sm text-base-content/60">Issue workspace</span>
+				</div>
+			</header>
+			<main id="main" class="mx-auto w-full max-w-[1440px] min-w-0 px-4 py-6 sm:px-7 lg:px-10">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
