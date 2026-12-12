@@ -10,6 +10,9 @@ import (
 
 func TestOfflineManifestDeclaresPrivateTypedToolsAndHeaderAuth(t *testing.T) {
 	m := newAgent().Manifest()
+	if m.RuntimeProtocol != "airlock.app-runtime.v5" {
+		t.Fatalf("YC replica requires app-runtime.v5, got %q", m.RuntimeProtocol)
+	}
 	if err := wire.CheckAppRuntimeProtocol(m.RuntimeProtocol); err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ FROM scratch AS goproxy
 
 FROM sqlc/sqlc:1.30.0 AS sqlc
 
-FROM golang:1.26.11 AS builder
+FROM golang:1.26.12 AS builder
 
 # Pinned versions for the Tailwind toolchain. ARGs (not literal URLs) so
 # scripts/check-versions.sh can extract these and diff against the
