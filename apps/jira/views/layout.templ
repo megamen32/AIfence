@@ -21,7 +21,7 @@ templ Layout(title, site string) {
 			}
 			<div data-workspace-app="Задачи" class="fixed inset-0 overflow-auto bg-base-200">
 			if site != "" {
-				<a data-workspace-fallback href={ "/browser?site=" + site } target="_blank" rel="noopener" class="link m-3">Открыть Jira</a>
+				<button data-workspace-fallback hidden type="button" class="link m-3">Повторить открытие браузера</button>
 			}
 			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn">Skip to content</a>
 			<header data-airlock-standalone-only class="border-b border-base-300 bg-base-100 px-5 py-3">

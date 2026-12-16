@@ -16,10 +16,17 @@ func TestOfflineManifestDeclaresPrivateTypedToolsAndHeaderAuth(t *testing.T) {
 	if err := wire.CheckAppRuntimeProtocol(m.RuntimeProtocol); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Apps) != 1 || m.Apps[0].Slug != "dombrowser" || len(m.MCPServers) != 1 || len(m.Tools) != 4 || len(m.SuggestedPrompts) != 3 {
+	if len(m.Apps) != 0 || len(m.MCPServers) != 2 || len(m.Tools) != 4 || len(m.SuggestedPrompts) != 3 {
 		t.Fatal("missing declarations")
 	}
 	server := m.MCPServers[0]
+	browser := m.MCPServers[1]
+	if server.Slug == "dombrowser" {
+		server, browser = browser, server
+	}
+	if browser.Slug != "dombrowser" || browser.URL != "https://dombrowser.bezrabotnyi.com/mcp" {
+		t.Fatal("missing direct DOMBrowser connection")
+	}
 	if server.URL != trends.Endpoint || server.Slug != "hasdata_google_trends" || string(server.AuthMode) != string(agentsdk.MCPAuthToken) || string(server.BindingMode) != string(agentsdk.BindingShared) || string(server.AuthInjection.Type) != string(agentsdk.AuthInjectAPIKey) || server.AuthInjection.Name != "x-api-key" {
 		t.Fatalf("MCP declaration mismatch: %#v", server)
 	}

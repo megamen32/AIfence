@@ -17,7 +17,7 @@ templ Layout() {
   <body class="h-dvh overflow-hidden">
    <iframe src="/browser" title="Google Trends" class="block h-full w-full border-0"></iframe>
    <div data-workspace-app="Аналитика" class="fixed inset-0 overflow-auto bg-base-200">
-    <a data-workspace-fallback href="/browser" target="_blank" rel="noopener" class="link m-3">Открыть Google Trends</a>
+    <button data-workspace-fallback hidden type="button" class="link m-3">Повторить открытие браузера</button>
     <main class="explorer-shell">
      { children... }
     </main>

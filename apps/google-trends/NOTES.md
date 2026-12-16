@@ -1,6 +1,6 @@
 # Implementation decisions
 
-- The existing Analytics form stays mounted alongside Google Trends via the shared DOMBrowser dependency. The browser and `read_site` resume the same personal tab. Use the original HasData tools for measurements, not text matches on the page.
+- The Analytics form stays mounted alongside the direct DOMBrowser viewer. Bind the `dombrowser` MCP resource. The browser and `read_site` resume the same app-local personal profile. Use the original HasData tools for measurements, not text matches on the page.
 
 - Scope: standalone apps/google-trends in the external-demand worktree. No changes to AIfence core, Wordstat, main, global MCP settings, accounts, billing, or common infrastructure.
 - Ready upstream: official HasData hosted Google Trends MCP. Its current endpoint is /mcp?apis=google_trends. The npm @hasdata/google-trends-mcp 1.0.1 wrapper used an older endpoint and interpolated the key into child argv, so the launcher uses its ready mcp-remote dependency directly at the verified 0.1.43 pin with an environment placeholder.

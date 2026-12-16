@@ -17,7 +17,7 @@ func TestOfflineManifestDeclaresJiraToolsAndUserOAuth(t *testing.T) {
 	if m.RuntimeProtocol != "airlock.app-runtime.v5" {
 		t.Fatalf("runtime protocol: %s", m.RuntimeProtocol)
 	}
-	if len(m.Apps) != 1 || m.Apps[0].Slug != "dombrowser" || len(m.Tools) != 5 || len(m.SuggestedPrompts) != 3 {
+	if len(m.Apps) != 0 || len(m.MCPServers) != 1 || m.MCPServers[0].Slug != "dombrowser" || m.MCPServers[0].URL != "https://dombrowser.bezrabotnyi.com/mcp" || len(m.Tools) != 5 || len(m.SuggestedPrompts) != 3 {
 		t.Fatal("missing tools or prompts")
 	}
 	expected := map[string]bool{"list_sites": true, "list_projects": true, "search_issues": true, "get_issue": true, "read_site": true}

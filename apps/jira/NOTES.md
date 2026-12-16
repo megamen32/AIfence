@@ -1,6 +1,6 @@
 # Jira application
 
-- The Jira tab and `read_site` use DOMBrowser for the site resolved by the existing per-user OAuth service. Each cloud ID has a separate browser profile. Browser sign-in is independent; the four structured API tools retain read-only access.
+- Bind the `dombrowser` MCP resource directly. The Jira tab and `read_site` use the site resolved by the existing per-user OAuth service. Each cloud ID has separate app-local profiles. Atlassian sign-in is independent; the four structured API tools retain read-only access.
 
 - Owner: Jira implementation subagent in the YC video session, 2026-12-12.
 - Base: upstream main `7a86071b538fa062762bf7a7e8cddc62dc3a3df2`.
