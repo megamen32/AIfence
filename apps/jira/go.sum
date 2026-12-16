@@ -41,6 +41,8 @@ github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWE
 github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
 github.com/megamen32/dombrowser/adapters/airlock-client v0.4.2 h1:3+n3Y12fxUoLIBvRmsZD2kz5SwwmuEUGFKMllBck04M=
 github.com/megamen32/dombrowser/adapters/airlock-client v0.4.2/go.mod h1:RK+XIIqlliwo7EFOtDwaeF/eCiph1OqYghYN04+1HsA=
+github.com/megamen32/dombrowser/adapters/airlock-client v0.5.0 h1:phdM+6h/UZ77reKjsNdeEeCIgzfbDr1OQhUH8SCis/A=
+github.com/megamen32/dombrowser/adapters/airlock-client v0.5.0/go.mod h1:RK+XIIqlliwo7EFOtDwaeF/eCiph1OqYghYN04+1HsA=
 github.com/mfridman/interpolate v0.0.2 h1:pnuTK7MQIxxFz1Gr+rjSIx9u7qVjf5VOoM/u6BbAxPY=
 github.com/mfridman/interpolate v0.0.2/go.mod h1:p+7uk6oE07mpE/Ik1b8EckO0O4ZXiGAfshKBWLUM9Xg=
 github.com/modelcontextprotocol/go-sdk v1.8.0 h1:KIvahhYqwtbeniWVPs3TcXEA7b8jEtwfBpOTAI+Urx4=

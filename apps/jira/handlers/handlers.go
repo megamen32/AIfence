@@ -82,7 +82,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) error {
 func (h *Handler) Issue(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	out, err := h.service.GetIssue(r.Context(), jira.IssueInput{SiteID: q.Get("site"), Key: q.Get("key")})
-	model := views.DetailModel{BackURL: "/?" + url.Values{"site": {q.Get("site")}}.Encode()}
+	model := views.DetailModel{BackURL: "/app?" + url.Values{"site": {q.Get("site")}}.Encode()}
 	if err != nil {
 		model.Notice = notice(err)
 	} else {

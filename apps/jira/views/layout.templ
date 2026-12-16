@@ -3,7 +3,7 @@ package views
 import "github.com/airlockrun/agentsdk"
 import "github.com/airlockrun/agentsdk/lucide"
 
-templ Layout(title, site string) {
+templ Layout(title string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -15,14 +15,7 @@ templ Layout(title, site string) {
 			<script src={ agentsdk.Assets.HTMX }></script>
 			@agentsdk.WebUI(agentsdk.WebUIOptions{})
 		</head>
-		<body class="h-dvh overflow-hidden">
-			if site != "" {
-				<iframe src={ "/browser?site=" + site } title="Jira" class="block h-full w-full border-0"></iframe>
-			}
-			<div data-workspace-app="Задачи" class="fixed inset-0 overflow-auto bg-base-200">
-			if site != "" {
-				<button data-workspace-fallback hidden type="button" class="link m-3">Повторить открытие браузера</button>
-			}
+		<body class="min-h-dvh bg-base-200">
 			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn">Skip to content</a>
 			<header data-airlock-standalone-only class="border-b border-base-300 bg-base-100 px-5 py-3">
 				<div class="mx-auto flex max-w-[1360px] items-center gap-2.5">
@@ -34,7 +27,6 @@ templ Layout(title, site string) {
 			<main id="main" class="mx-auto w-full max-w-[1440px] min-w-0 px-4 py-6 sm:px-7 lg:px-10">
 				{ children... }
 			</main>
-			</div>
 		</body>
 	</html>
 }

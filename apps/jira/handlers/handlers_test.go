@@ -48,7 +48,7 @@ func TestHomeClearFiltersPreservesSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := recorder.Body.String()
-	if !strings.Contains(body, "Read-only Jira connection") || !strings.Contains(body, `href="/?site=7cda4121-21ba-4819-95f7-f62641038dda"`) || !strings.Contains(body, "Clear filters") {
+	if !strings.Contains(body, "Read-only Jira connection") || !strings.Contains(body, `href="/app?site=7cda4121-21ba-4819-95f7-f62641038dda"`) || !strings.Contains(body, "Clear filters") {
 		t.Fatalf("missing connection label or site-preserving clear action: %s", body)
 	}
 }

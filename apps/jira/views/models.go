@@ -53,16 +53,16 @@ func issueURL(siteID, key string) string {
 
 func siteURL(siteID string) string {
 	if siteID == "" {
-		return "/"
+		return "/app"
 	}
-	return "/?" + url.Values{"site": {siteID}}.Encode()
+	return "/app?" + url.Values{"site": {siteID}}.Encode()
 }
 
 func backURL(value string) string {
 	if strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") {
 		return value
 	}
-	return "/"
+	return "/app"
 }
 
 func issueCount(n int) string {

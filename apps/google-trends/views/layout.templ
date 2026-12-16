@@ -14,14 +14,10 @@ templ Layout() {
    <script type="module" src={ AppJSPath }></script>
    @agentsdk.WebUI(agentsdk.WebUIOptions{})
   </head>
-  <body class="h-dvh overflow-hidden">
-   <iframe src="/browser" title="Google Trends" class="block h-full w-full border-0"></iframe>
-   <div data-workspace-app="Аналитика" class="fixed inset-0 overflow-auto bg-base-200">
-    <button data-workspace-fallback hidden type="button" class="link m-3">Повторить открытие браузера</button>
+  <body class="min-h-dvh bg-base-200">
     <main class="explorer-shell">
      { children... }
     </main>
-   </div>
   </body>
  </html>
 }

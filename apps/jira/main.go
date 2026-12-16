@@ -61,7 +61,7 @@ func newAgent() *agentsdk.Agent {
 	a.RegisterSuggestedPrompt(agentsdk.SuggestedPrompt{Title: "Open work", Prompt: "What is still open for our team?"})
 	a.RegisterSuggestedPrompt(agentsdk.SuggestedPrompt{Title: "Find an issue", Prompt: "Find work related to checkout."})
 	a.RegisterSuggestedPrompt(agentsdk.SuggestedPrompt{Title: "Our projects", Prompt: "Show me the projects I can access."})
-	a.RegisterRoute(&agentsdk.Route{Method: "GET", Path: "/", Handler: pages.Home, Access: agentsdk.AccessUser, Description: "Browse your Jira backlog and search issues."})
+	dombrowser.RegisterAppTab(a, "Задачи", pages.Home)
 	a.RegisterRoute(&agentsdk.Route{Method: "GET", Path: "/search", Handler: pages.Search, Access: agentsdk.AccessUser, Description: "Filter Jira issues and load the next page."})
 	a.RegisterRoute(&agentsdk.Route{Method: "GET", Path: "/issue", Handler: pages.Issue, Access: agentsdk.AccessUser, Description: "Read a Jira issue and open its original source."})
 	a.RegisterStaticAsset(&agentsdk.StaticAsset{Name: views.AppCSSName, ContentType: "text/css; charset=utf-8", Data: views.AppCSS})

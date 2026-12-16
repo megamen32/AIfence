@@ -4,7 +4,7 @@ import "strconv"
 import "github.com/airlockrun/agentsdk/lucide"
 
 templ Home(model Page) {
-	@Layout("Issues", model.SelectedSite) {
+	@Layout("Issues") {
 		<div class="mb-6 flex min-w-0 flex-wrap items-end justify-between gap-4">
 			<div class="min-w-0">
 				<h1 class="text-3xl font-semibold tracking-tight">Issues</h1>
@@ -16,7 +16,7 @@ templ Home(model Page) {
 				}
 			</div>
 			if len(model.Sites) > 1 {
-				<form method="get" action="/" class="flex min-w-0 flex-wrap items-end gap-2">
+				<form method="get" action="/app" class="flex min-w-0 flex-wrap items-end gap-2">
 					<label class="grid min-w-0 gap-1.5 text-xs font-medium">
 						Workspace
 						<select name="site" class="select max-w-64" aria-label="Jira workspace">
@@ -36,7 +36,7 @@ templ Home(model Page) {
 			<form
 				id="issue-filters"
 				method="get"
-				action="/"
+				action="/app"
 				class="mb-6 grid min-w-0 grid-cols-1 items-end gap-3 rounded-xl border border-base-300 bg-base-100 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,.8fr)_auto]"
 				hx-get="/search"
 				hx-trigger="submit"
@@ -253,7 +253,7 @@ templ NoticeCard(notice Notice) {
 }
 
 templ Detail(model DetailModel) {
-	@Layout("Issue", model.SiteID) {
+	@Layout("Issue") {
 		<nav class="mb-6" aria-label="Issue navigation">
 			<a href={ templ.URL(backURL(model.BackURL)) } hx-boost="true" hx-trigger="click" class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-base-content/70 hover:text-base-content">
 				@lucide.Icon("arrow-left", "size-4 shrink-0")
