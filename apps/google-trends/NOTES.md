@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- The existing Analytics form stays mounted alongside Google Trends via the shared DOMBrowser dependency. The browser and `read_site` resume the same personal tab. Use the original HasData tools for measurements, not text matches on the page.
+
 - Scope: standalone apps/google-trends in the external-demand worktree. No changes to AIfence core, Wordstat, main, global MCP settings, accounts, billing, or common infrastructure.
 - Ready upstream: official HasData hosted Google Trends MCP. Its current endpoint is /mcp?apis=google_trends. The npm @hasdata/google-trends-mcp 1.0.1 wrapper used an older endpoint and interpolated the key into child argv, so the launcher uses its ready mcp-remote dependency directly at the verified 0.1.43 pin with an environment placeholder.
 - Raw MCP on Mac is intentionally separate from normalized app tools. The launcher does not invent or rename provider tools. The typed service has stricter input and interpretation rules.
@@ -19,3 +21,12 @@
 ## UI redesign acceptance
 
 The independent offline browser review passed 8 of 8 interaction checks with no page errors and no provider requests. Desktop 1440 px and mobile 375 px screenshots were reviewed; the desktop form is 206.5 px tall and the mobile axis labels remain 12 px. Final SDK build and the scoped project placeholder lint passed. The compact source/validation receipt is validation/ui-redesign.json. The live deployment and one final source-backed UI request are handled separately by the release operator.
+
+## YC replica compatibility (2026-12-12)
+
+- This candidate uses the published agentsdk v0.15.0 and Go1.26.12 for the new Airlock app-runtime.v5 replica.
+- Existing native M1 and AIfence release locks remain unchanged.
+- The same HasData service, typed tools and real data WebUI are preserved. No fabricated trends or token counters are introduced.
+- Provider requests still require the caller-authorized native hasdata_google_trends binding.
+- Native SDK update and build passed on2026-12-12: generated UI, all Go suites, compiled binary and offline runtime-v5 manifest. Live resource binding and provider readback are a separate deployment gate.
+- Corrected the seven query-field description tags to the installed schema adapter; a canonical manifest regression failed before the fix and the full native build passed afterward.

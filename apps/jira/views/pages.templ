@@ -1,0 +1,348 @@
+package views
+
+import "strconv"
+import "github.com/airlockrun/agentsdk/lucide"
+
+templ Home(model Page) {
+	@Layout("Issues", model.SelectedSite) {
+		<div class="mb-6 flex min-w-0 flex-wrap items-end justify-between gap-4">
+			<div class="min-w-0">
+				<h1 class="text-3xl font-semibold tracking-tight">Issues</h1>
+				<p class="mt-1.5 text-xs text-base-content/60">Read-only Jira connection</p>
+				if model.SiteName != "" {
+					<p class="mt-1.5 truncate text-sm text-base-content/65">{ model.SiteName }</p>
+				} else {
+					<p class="mt-1.5 text-sm text-base-content/65">Find the work that needs your attention.</p>
+				}
+			</div>
+			if len(model.Sites) > 1 {
+				<form method="get" action="/" class="flex min-w-0 flex-wrap items-end gap-2">
+					<label class="grid min-w-0 gap-1.5 text-xs font-medium">
+						Workspace
+						<select name="site" class="select max-w-64" aria-label="Jira workspace">
+							for _, site := range model.Sites {
+								<option value={ site.ID } selected?={ site.ID == model.SelectedSite }>{ site.Name }</option>
+							}
+						</select>
+					</label>
+					<button type="submit" class="btn">
+						@lucide.Icon("arrow-right", "size-4 shrink-0")
+						<span>Open</span>
+					</button>
+				</form>
+			}
+		</div>
+		if model.SelectedSite != "" {
+			<form
+				id="issue-filters"
+				method="get"
+				action="/"
+				class="mb-6 grid min-w-0 grid-cols-1 items-end gap-3 rounded-xl border border-base-300 bg-base-100 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,.8fr)_auto]"
+				hx-get="/search"
+				hx-trigger="submit"
+				hx-include="this"
+				hx-target="#results"
+				hx-swap="outerHTML"
+				hx-disable="find button, find input, find select"
+			>
+				<input type="hidden" name="site" value={ model.SelectedSite }/>
+				<label class="grid min-w-0 gap-1.5 text-xs font-medium">
+					Search
+					<span class="input w-full">
+						@lucide.Icon("search", "size-4 shrink-0 text-base-content/55")
+						<input type="search" name="q" value={ model.Query } placeholder="Find an issue" class="min-w-0 grow" autocomplete="off"/>
+					</span>
+				</label>
+				<label class="grid min-w-0 gap-1.5 text-xs font-medium">
+					Project
+					<input type="text" name="project" value={ model.Project } list="jira-projects" class="input w-full" placeholder="All projects" autocomplete="off" aria-label="Project key or name"/>
+					<datalist id="jira-projects">
+						for _, project := range model.Projects {
+							<option value={ project.Key }>{ project.Name }</option>
+						}
+					</datalist>
+				</label>
+				<label class="grid min-w-0 gap-1.5 text-xs font-medium">
+					Status
+					<select name="status" class="select w-full">
+						<option value="open" selected?={ model.Status == "" || model.Status == "open" }>Open work</option>
+						<option value="in_progress" selected?={ model.Status == "in_progress" }>In progress</option>
+						<option value="done" selected?={ model.Status == "done" }>Done</option>
+						<option value="all" selected?={ model.Status == "all" }>All statuses</option>
+					</select>
+				</label>
+				<div class="flex flex-wrap gap-2">
+					<button type="submit" class="btn btn-primary min-h-11">
+						@ActionIcon("search")
+						<span>Search</span>
+					</button>
+					<a href={ templ.URL(siteURL(model.SelectedSite)) } hx-boost="true" hx-trigger="click" class="btn min-h-11">
+						@lucide.Icon("list-filter", "size-4 shrink-0")
+						<span>Clear filters</span>
+					</a>
+				</div>
+			</form>
+		}
+		@Results(model.Results)
+	}
+}
+
+templ Results(model ResultsModel) {
+	<section id="results" class="min-w-0" aria-label="Issue search results" aria-live="polite" aria-atomic="false">
+		if model.Notice != nil {
+			@NoticeCard(*model.Notice)
+		}
+		if len(model.Issues) > 0 {
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+				<p class="text-xs font-medium uppercase tracking-[.12em] text-base-content/60">Current page</p>
+				<span class="text-xs text-base-content/60">{ issueCount(len(model.Issues)) }</span>
+			</div>
+			<div class="mb-6 grid grid-cols-3 gap-2 sm:gap-3" aria-label="Status counts on this page">
+				@StatusCard("To do", model.ToDoCount, pageMaximum(model), "progress")
+				@StatusCard("In progress", model.InProgressCount, pageMaximum(model), "progress progress-info")
+				@StatusCard("Done", model.DoneCount, pageMaximum(model), "progress progress-success")
+			</div>
+			<div class="overflow-hidden rounded-xl border border-base-300 bg-base-100">
+				<div class="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-base-300 px-4 py-3 sm:px-5">
+					<h2 class="flex items-center gap-2 text-sm font-semibold">
+						@lucide.Icon("list-filter", "size-4 shrink-0 text-base-content/65")
+						if model.Project != "" {
+							<span>{ "Issues in " + model.Project }</span>
+						} else {
+							<span>Issue list</span>
+						}
+					</h2>
+					if model.SourceURL != "" {
+						<a href={ templ.URL(model.SourceURL) } target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center gap-1.5 text-xs font-medium hover:underline">
+							<span>Open in Jira</span>
+							@lucide.Icon("arrow-up-right", "size-3.5 shrink-0")
+						</a>
+					}
+				</div>
+				<ul class="divide-y divide-base-300" aria-label="Issues">
+					for _, issue := range model.Issues {
+						<li>
+							<a href={ templ.URL(issueURL(model.SiteID, issue.Key)) } hx-boost="true" hx-trigger="click" class="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3 px-4 py-4 transition-colors hover:bg-base-200/65 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-x-5 sm:px-5">
+								<div class="min-w-0">
+									<div class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+										<span class="font-mono text-xs font-semibold tracking-wide text-base-content/65">{ issue.Key }</span>
+										if issue.Type != "" {
+											<span class="text-xs text-base-content/55">{ issue.Type }</span>
+										}
+									</div>
+									<h3 class="line-clamp-2 text-sm font-medium leading-relaxed group-hover:underline decoration-base-content/30 underline-offset-4">{ issue.Summary }</h3>
+								</div>
+								<div class="flex items-start gap-2">
+									if issue.Status != "" {
+										<span class={ statusClass(issue.StatusCategory) }>{ issue.Status }</span>
+									}
+									@lucide.Icon("chevron-right", "mt-1 size-4 shrink-0 text-base-content/40")
+								</div>
+								<div class="col-span-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs text-base-content/60">
+									<span class="inline-flex min-w-0 items-center gap-1.5" title={ personLabel(issue.Assignee) }>
+										<span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-base-200 text-[9px] font-semibold text-base-content/70" aria-hidden="true">{ initials(issue.Assignee) }</span>
+										<span class="max-w-52 truncate">{ personLabel(issue.Assignee) }</span>
+									</span>
+									if issue.Priority != "" {
+										<span class="inline-flex items-center gap-1">
+											@lucide.Icon("flag", "size-3.5 shrink-0")
+											{ issue.Priority }
+										</span>
+									}
+									if issue.Updated != "" {
+										<span class="inline-flex items-center gap-1">
+											@lucide.Icon("clock", "size-3.5 shrink-0")
+											<span>Updated <time datetime={ issue.Updated }>{ dateLabel(issue.Updated) }</time></span>
+										</span>
+									}
+									if len(issue.Labels) > 0 {
+										<span class="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+											for _, label := range visibleLabels(issue.Labels) {
+												<span class="max-w-40 truncate rounded border border-base-300 px-1.5 py-0.5 text-xs" title={ label }>{ label }</span>
+											}
+											if len(issue.Labels) > 3 {
+												<span class="text-xs">{ "+" + strconv.Itoa(len(issue.Labels)-3) }</span>
+											}
+										</span>
+									}
+								</div>
+							</a>
+						</li>
+					}
+				</ul>
+			</div>
+			<div class="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
+				@SourceStamp(model.RetrievedAt)
+				if model.NextURL != "" {
+					<button type="button" class="btn" hx-get={ model.NextURL } hx-trigger="click" hx-target="#results" hx-swap="outerHTML show:top" hx-disable="this">
+						@ActionIcon("arrow-right")
+						<span>Next page</span>
+					</button>
+				} else if model.IsLast {
+					<span class="text-xs text-base-content/55">Last page</span>
+				}
+			</div>
+		} else if model.Notice == nil {
+			<div class="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-base-300 bg-base-100 px-6 py-10 text-center">
+				<div class="flex size-12 items-center justify-center rounded-full bg-base-200">
+					@lucide.Icon("inbox", "size-6 text-base-content/55")
+				</div>
+				if model.NextURL != "" {
+                    <h2 class="text-base font-semibold">No issues on this page</h2>
+                    <p class="max-w-sm text-sm leading-relaxed text-base-content/65">Continue to the next page to keep searching.</p>
+                    <button type="button" class="btn mt-1" hx-get={ model.NextURL } hx-trigger="click" hx-target="#results" hx-swap="outerHTML show:top" hx-disable="this">
+                        @ActionIcon("arrow-right")
+                        <span>Next page</span>
+                    </button>
+                } else {
+                    <h2 class="text-base font-semibold">No issues match these filters</h2>
+                    <p class="max-w-sm text-sm leading-relaxed text-base-content/65">Try a different search, project, or status.</p>
+                    <a href={ templ.URL(siteURL(model.SiteID)) } hx-boost="true" hx-trigger="click" class="btn mt-1">
+                        @lucide.Icon("list-filter", "size-4 shrink-0")
+                        <span>Clear filters</span>
+                    </a>
+                }
+			</div>
+			<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+				@SourceStamp(model.RetrievedAt)
+				if model.SourceURL != "" {
+					<a href={ templ.URL(model.SourceURL) } target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center gap-1.5 text-xs font-medium hover:underline">
+						<span>Open search in Jira</span>
+						@lucide.Icon("arrow-up-right", "size-3.5 shrink-0")
+					</a>
+				}
+			</div>
+		}
+	</section>
+}
+
+templ StatusCard(label string, count, maximum int, progressClass string) {
+	<div class="min-w-0 rounded-xl border border-base-300 bg-base-100 px-3 py-3.5 sm:px-4">
+		<p class="min-h-8 text-xs font-medium text-base-content/65 sm:min-h-0">{ label }</p>
+		<p class="mt-1 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{ strconv.Itoa(count) }</p>
+		<svg class={ statusBarTone(progressClass) + " mt-3 block h-1.5 w-full" } viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={ label + ": " + strconv.Itoa(count) + " of " + strconv.Itoa(maximum) + " issues on this page" }>
+			<rect x="0" y="0" width="100" height="6" rx="3" fill="currentColor" opacity=".12"></rect>
+			<rect x="0" y="0" width={ statusBarWidth(count, maximum) } height="6" rx="3" fill="currentColor"></rect>
+		</svg>
+	</div>
+}
+
+templ SourceStamp(retrievedAt string) {
+	if retrievedAt != "" {
+		<p class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/55">
+			@lucide.Icon("clock", "size-3.5 shrink-0")
+			<span>Retrieved from Jira <time datetime={ retrievedAt }>{ retrievedLabel(retrievedAt) }</time></span>
+		</p>
+	}
+}
+
+templ NoticeCard(notice Notice) {
+	<div class="alert mb-5 items-start rounded-xl border border-base-300 bg-base-100 p-5 shadow-none" role="status">
+		@lucide.Icon("info", "mt-0.5 size-5 shrink-0 text-base-content/60")
+		<div class="min-w-0">
+			<h2 class="text-base font-semibold">{ notice.Title }</h2>
+			<p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-base-content/70">{ notice.Message }</p>
+			if notice.ActionURL != "" && notice.ActionLabel != "" {
+				<a href={ templ.URL(notice.ActionURL) } class="btn mt-4">
+					@lucide.Icon("arrow-up-right", "size-4 shrink-0")
+					<span>{ notice.ActionLabel }</span>
+				</a>
+			}
+		</div>
+	</div>
+}
+
+templ Detail(model DetailModel) {
+	@Layout("Issue", model.SiteID) {
+		<nav class="mb-6" aria-label="Issue navigation">
+			<a href={ templ.URL(backURL(model.BackURL)) } hx-boost="true" hx-trigger="click" class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-base-content/70 hover:text-base-content">
+				@lucide.Icon("arrow-left", "size-4 shrink-0")
+				<span>Back to issues</span>
+			</a>
+		</nav>
+		if model.Notice != nil {
+			@NoticeCard(*model.Notice)
+		}
+		if model.Issue.Key != "" {
+			<div class="mb-6 flex min-w-0 flex-wrap items-start justify-between gap-4">
+				<div class="min-w-0 flex-1">
+					<div class="mb-3 flex flex-wrap items-center gap-2.5">
+						<span class="font-mono text-sm font-semibold tracking-wide text-base-content/60">{ model.Issue.Key }</span>
+						if model.Issue.Type != "" {
+							<span class="text-xs text-base-content/60">{ model.Issue.Type }</span>
+						}
+						if model.Issue.Status != "" {
+							<span class={ statusClass(model.Issue.StatusCategory) }>{ model.Issue.Status }</span>
+						}
+					</div>
+					<h1 class="max-w-4xl break-words text-2xl font-semibold leading-snug tracking-tight sm:text-3xl">{ model.Issue.Summary }</h1>
+				</div>
+				if detailSource(model) != "" {
+					<a href={ templ.URL(detailSource(model)) } target="_blank" rel="noopener noreferrer" class="btn">
+						@lucide.Icon("arrow-up-right", "size-4 shrink-0")
+						<span>Open in Jira</span>
+					</a>
+				}
+			</div>
+			<div class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+				<section class="min-w-0 rounded-xl border border-base-300 bg-base-100 p-5 sm:p-6" aria-labelledby="description-heading">
+					<h2 id="description-heading" class="mb-5 text-sm font-semibold">Description</h2>
+					if model.Issue.Description != "" {
+						<div class="whitespace-pre-wrap break-words text-sm leading-7 text-base-content/80 [overflow-wrap:anywhere]">{ model.Issue.Description }</div>
+					} else {
+						<p class="text-sm text-base-content/55">No description has been added in Jira.</p>
+					}
+				</section>
+				<aside class="min-w-0 rounded-xl border border-base-300 bg-base-100 p-5" aria-labelledby="issue-details-heading">
+					<h2 id="issue-details-heading" class="mb-5 text-sm font-semibold">Details</h2>
+					<dl class="space-y-5">
+						<div>
+							<dt class="mb-2 text-xs text-base-content/55">Assignee</dt>
+							<dd class="flex min-w-0 items-center gap-2 text-sm">
+								<span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-base-200 text-[10px] font-semibold" aria-hidden="true">{ initials(model.Issue.Assignee) }</span>
+								<span class="break-words">{ personLabel(model.Issue.Assignee) }</span>
+							</dd>
+						</div>
+						if model.Issue.Priority != "" {
+							<div>
+								<dt class="mb-2 text-xs text-base-content/55">Priority</dt>
+								<dd class="flex items-center gap-2 text-sm">
+									@lucide.Icon("flag", "size-4 shrink-0 text-base-content/55")
+									{ model.Issue.Priority }
+								</dd>
+							</div>
+						}
+						if projectLabel(model.Issue) != "" {
+							<div>
+								<dt class="mb-2 text-xs text-base-content/55">Project</dt>
+								<dd class="flex items-start gap-2 text-sm">
+									@lucide.Icon("folder", "mt-0.5 size-4 shrink-0 text-base-content/55")
+									<span class="break-words">{ projectLabel(model.Issue) }</span>
+								</dd>
+							</div>
+						}
+						if model.Issue.Updated != "" {
+							<div>
+								<dt class="mb-2 text-xs text-base-content/55">Last updated</dt>
+								<dd class="text-sm"><time datetime={ model.Issue.Updated }>{ dateLabel(model.Issue.Updated) }</time></dd>
+							</div>
+						}
+						if len(model.Issue.Labels) > 0 {
+							<div>
+								<dt class="mb-2 text-xs text-base-content/55">Labels</dt>
+								<dd class="flex flex-wrap gap-1.5">
+									for _, label := range model.Issue.Labels {
+										<span class="max-w-full break-words rounded border border-base-300 px-2 py-1 text-xs [overflow-wrap:anywhere]">{ label }</span>
+									}
+								</dd>
+							</div>
+						}
+					</dl>
+				</aside>
+			</div>
+			<div class="mt-4">
+				@SourceStamp(model.RetrievedAt)
+			</div>
+		}
+	}
+}

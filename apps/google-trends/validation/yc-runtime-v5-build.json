@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-12",
+  "base_commit": "7a86071b538fa062762bf7a7e8cddc62dc3a3df2",
+  "target_airlock_commit": "8be288e375786b3a4f4c972376612f58615da61b",
+  "agentsdk": "v0.15.0",
+  "go": "1.26.12",
+  "runtime_protocol": "airlock.app-runtime.v5",
+  "native_build": {
+    "success": true,
+    "seconds": 66.77,
+    "commands": [
+      {
+        "command": [
+          "go",
+          "tool",
+          "airlock",
+          "update"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "go",
+          "tool",
+          "airlock",
+          "build"
+        ],
+        "exit_code": 0
+      }
+    ]
+  },
+  "tools": [
+    "compare_interest",
+    "regional_interest",
+    "related_queries"
+  ],
+  "resource_slot": "hasdata_google_trends",
+  "live_provider_readback": "pending_on_isolated_replica",
+  "existing_release_locks_changed": false,
+  "input_description_regression": {
+    "success": true,
+    "exit_code": 0,
+    "seconds": 27.7,
+    "regression_failed_before_fix": true
+  }
+}

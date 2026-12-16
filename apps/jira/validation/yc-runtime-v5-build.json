@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "application": "jira",
+  "sourceBase": "7a86071b538fa062762bf7a7e8cddc62dc3a3df2",
+  "branch": "task/yc-jira-20261212",
+  "goVersion": "1.26.12",
+  "agentsdk": "v0.15.0",
+  "goai": "v0.3.5",
+  "runtimeProtocol": "airlock.app-runtime.v5",
+  "managedUpdate": {
+    "command": "go tool airlock update",
+    "completedAt": "2026-12-12T07:00:05.027322+00:00",
+    "exitCode": 0
+  },
+  "build": {
+    "command": "go tool airlock build",
+    "startedAt": "2026-12-12T07:00:54.641146+00:00",
+    "completedAt": "2026-12-12T07:01:05.121283+00:00",
+    "elapsedSeconds": 10.48,
+    "exitCode": 0
+  },
+  "tools": [
+    "get_issue",
+    "list_projects",
+    "list_sites",
+    "search_issues"
+  ],
+  "userRoutes": [
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/issue"
+    },
+    {
+      "method": "GET",
+      "path": "/search"
+    }
+  ],
+  "oauth": {
+    "slot": "jira",
+    "bindingMode": "per_user",
+    "scopes": [
+      "read:jira-work",
+      "offline_access"
+    ],
+    "credentialStorage": "native Airlock resource"
+  },
+  "coverage": [
+    "literal JQL escaping",
+    "enhanced search cursor and empty intermediate page",
+    "project offsets",
+    "missing fields",
+    "authorized site selection",
+    "human caller identity",
+    "upstream errors without retries or body disclosure",
+    "shared UI/tool requests",
+    "source links and safe HTML",
+    "ADF leaves, indentation and unsupported-content notice",
+    "canonical tool input descriptions and choices"
+  ],
+  "regressions": {
+    "schemaGuidance": "failed before fix, passed after fix",
+    "richDescription": "failed before fix, passed after fix"
+  },
+  "log": {
+    "path": "/srv/agent-scratch/.tmp/expiring/airlock-yc44/jira-build/verification.log",
+    "sha256": "7e1b4f126f0047aa20a4bd9dafbd9bab7d597b0631c06cf2316dcb08aa6d0ace"
+  },
+  "liveValidation": {
+    "installed": false,
+    "providerRead": false,
+    "chat": false,
+    "responsiveBrowserReview": false,
+    "note": "Requires the real native host, per-user OAuth binding and user authorization. Unit fixtures do not prove live access."
+  }
+}

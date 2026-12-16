@@ -14,10 +14,15 @@ templ Layout() {
    <script type="module" src={ AppJSPath }></script>
    @agentsdk.WebUI(agentsdk.WebUIOptions{})
   </head>
-  <body>
-   <main class="explorer-shell">
+  <body class="grid h-dvh grid-cols-[auto_auto_1fr] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+   <input type="radio" name="pane" id="app-pane" class="peer/app sr-only" checked/>
+   <label for="app-pane" class="cursor-pointer border-b-2 border-transparent px-4 py-2 text-sm peer-checked/app:border-primary peer-checked/app:font-semibold peer-focus-visible/app:outline">Аналитика</label>
+   <input type="radio" name="pane" id="browser-pane" class="peer/browser sr-only"/>
+   <label for="browser-pane" class="cursor-pointer border-b-2 border-transparent px-4 py-2 text-sm peer-checked/browser:border-primary peer-checked/browser:font-semibold peer-focus-visible/browser:outline">Google Trends</label>
+   <main class="explorer-shell col-span-full row-start-2 hidden overflow-auto peer-checked/app:block">
     { children... }
    </main>
+   <iframe src="/browser" title="Google Trends" loading="lazy" class="col-span-full row-start-2 hidden h-full w-full border-0 peer-checked/browser:block"></iframe>
   </body>
  </html>
 }

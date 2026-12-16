@@ -1,0 +1,14 @@
+.airlock/
+/.bootstrap-input
+*_templ.go
+/views/static/app.css
+/agent
+*.log
+views/static/app.css
+internal/db/*
+!internal/db/doc.go
+/agent.exe
+go.work
+go.work.sum
+.airlock/local/
+.airlock/toolchain/
