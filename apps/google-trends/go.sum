@@ -39,8 +39,8 @@ github.com/mattn/go-colorable v0.1.13/go.mod h1:7S9/ev0klgBDR4GtXTXX8a3vIGJpMovk
 github.com/mattn/go-isatty v0.0.16/go.mod h1:kYGgaQfpe5nmfYZH+SKPsOc2e4SrIfOl2e/yFXSvRLM=
 github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
 github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
-github.com/megamen32/dombrowser/adapters/airlock-client v0.3.1 h1:hWBWAMPtPJEYpb/wrJuByBEgE4Ght4BRRAKlFFAFYyY=
-github.com/megamen32/dombrowser/adapters/airlock-client v0.3.1/go.mod h1:RK+XIIqlliwo7EFOtDwaeF/eCiph1OqYghYN04+1HsA=
+github.com/megamen32/dombrowser/adapters/airlock-client v0.3.2 h1:BlSPRhOBPa1HTB6Mvv6aLnvPb11LiZuoY/IViPxaUlw=
+github.com/megamen32/dombrowser/adapters/airlock-client v0.3.2/go.mod h1:RK+XIIqlliwo7EFOtDwaeF/eCiph1OqYghYN04+1HsA=
 github.com/mfridman/interpolate v0.0.2 h1:pnuTK7MQIxxFz1Gr+rjSIx9u7qVjf5VOoM/u6BbAxPY=
 github.com/mfridman/interpolate v0.0.2/go.mod h1:p+7uk6oE07mpE/Ik1b8EckO0O4ZXiGAfshKBWLUM9Xg=
 github.com/modelcontextprotocol/go-sdk v1.8.0 h1:KIvahhYqwtbeniWVPs3TcXEA7b8jEtwfBpOTAI+Urx4=
