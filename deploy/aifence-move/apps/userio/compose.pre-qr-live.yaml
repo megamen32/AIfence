@@ -1,0 +1,38 @@
+name: userio-airlock-standalone
+services:
+  userio:
+    image: userio-airlock:56c66260-demo-ui-arm64
+    platform: linux/arm64
+    build:
+      context: ./source
+      args:
+        USERIO_REVISION: 56c66260f2c1bf75c4b615e369fd0e032184e0ee
+    restart: unless-stopped
+    environment:
+      PYTHONPATH: /opt/universal-userio/src
+      USERIO_AIRLOCK_CABINET_PUBLIC_KEY_FILE: /run/userio-bootstrap/cabinet-public-key
+    ports:
+      - "127.0.0.1:42193:18093"
+    networks:
+      aifence:
+        aliases: [userio-dion-empty]
+    volumes:
+      - state:/var/lib/universal-userio
+      - ./private:/run/userio-bootstrap:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 160
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request,pathlib; r=urllib.request.Request('http://127.0.0.1:18093/v1/accounts',headers={'Authorization':'Bearer '+pathlib.Path('/run/userio-bootstrap/service-token').read_text().strip()}); assert urllib.request.urlopen(r,timeout=4).status==200"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+volumes:
+  state:
+networks:
+  aifence:
+    external: true
+    name: aifence-agent-net-870d47ee-6234-4109-a6b3-3e06f960a094

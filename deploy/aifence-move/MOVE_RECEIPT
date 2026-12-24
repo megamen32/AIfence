@@ -1,0 +1,5 @@
+source_aifence_sha=d47e5103b383783f9590b9fbc2887be0a87e8db8
+source_airlock_sha=be0f9ee03be31ee15dacd5f6ebcc0f28acea6468
+release_core_sha=0c5951ebb5d32f666d94c7ef909dd8ebb13097ad
+public_host=move.aifence.bezrabotnyi.com
+caddy_loopback_port=44381

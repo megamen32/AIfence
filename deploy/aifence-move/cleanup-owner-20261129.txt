@@ -1,0 +1,13 @@
+docker exec -i aifence-move-postgres-1 sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d airlock' <<'SQL'
+DO $do$
+DECLARE s text;
+BEGIN
+  SELECT nspname INTO s FROM pg_namespace WHERE nspname LIKE 'agent_624d3617%';
+  IF s IS NULL THEN RAISE EXCEPTION 'target schema missing'; END IF;
+  EXECUTE format('ALTER SCHEMA %I OWNER TO airlock_app', s);
+  EXECUTE format('ALTER TABLE %I.goose_db_version OWNER TO airlock_app', s);
+  EXECUTE format('ALTER SEQUENCE %I.goose_db_version_id_seq OWNER TO airlock_app', s);
+  EXECUTE format('ALTER TABLE %I.welcome_words OWNER TO airlock_app', s);
+END
+$do$;
+SQL

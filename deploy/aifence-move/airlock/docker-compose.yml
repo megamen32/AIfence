@@ -1,0 +1,551 @@
+# Airlock self-host — one parametrized compose for every deployment.
+#
+#   1. cp .env.example .env
+#   2. Edit .env: set DOMAIN, generate ENCRYPTION_KEY / JWT_SECRET / S3_SECRET_KEY
+#   3. Add DNS A records: ${DOMAIN} and *.${DOMAIN} → <server IP>
+#   4. docker compose up -d
+#
+# Deployment variants are selected through these .env knobs:
+#   TLS_MODE          local | wildcard | tunnel | manual | proxy
+#                     → selects caddy/Caddyfile.<mode>
+#   COMPOSE_PROFILES  bundled-db (postgres) | bundled-s3 (rustfs) |
+#                     external-db (fixed-destination agent Postgres relay) |
+#                     caddy-local (local loopback HTTP) |
+#                     caddy-proxy (external-proxy loopback HTTP) |
+#                     caddy-published (host HTTP/HTTPS ports) |
+#                     caddy-private (Docker network only) |
+#                     cloudflared (Cloudflare Tunnel) | buildkit (rootless builder) —
+#                     comma-separated, read automatically by docker compose
+#   DATABASE_URL / DB_HOST / S3_URL / …  → point airlock at external infra
+#                     (drop bundled-db and/or bundled-s3 from COMPOSE_PROFILES —
+#                     independently, so bundled DB + external S3 works)
+# See .env.example for every section. install.sh writes a correct .env for you.
+#
+# First launch pulls airlock, frontend, agent-builder, agent-base, and executor images
+# from ghcr.io — no local builds. The `build:` blocks are a dev fallback for
+# working against this repo. (TLS_MODE=wildcard is the one mode that needs a
+# local build: caddy with DNS provider plugins — see caddy/Dockerfile +
+# CADDY_IMAGE.)
+#
+# Get the first-run activation code:
+#   docker compose exec airlock cat /var/lib/airlock/activation_code.txt
+#
+# Update to a new release: ./upgrade.sh   (or: git checkout vX.Y.Z && docker compose up -d)
+
+x-caddy-common: &caddy-common
+  # Stock caddy for every TLS_MODE except wildcard, which needs the
+  # DNS provider plugin — install.sh builds caddy/Dockerfile and sets
+  # CADDY_IMAGE to that local tag.
+  image: ${CADDY_IMAGE:-caddy:2-alpine}
+  # No depends_on: caddy reverse-proxies on demand (returns 502 until an
+  # upstream is up, then recovers), and in native dev (`make dev`) airlock
+  # and frontend aren't containers at all.
+  environment:
+    DOMAIN: ${DOMAIN}
+    # Upstreams (defaults reach the bundled services over the docker
+    # network; native dev repoints AIRLOCK_UPSTREAM at host.docker.internal).
+    AIRLOCK_UPSTREAM: ${AIRLOCK_UPSTREAM:-airlock:8080}
+    S3_UPSTREAM: ${S3_UPSTREAM:-rustfs:9000}
+    # Shared only by Caddy and Airlock. Caddy overwrites the request header
+    # before proxying so callers cannot forge forwarding-header trust.
+    REVERSE_PROXY_AUTH_SECRET: "${REVERSE_PROXY_AUTH_SECRET:?REVERSE_PROXY_AUTH_SECRET is required — generate one with openssl rand -hex 32}"
+    # TLS_MODE=proxy only: exact external ingress addresses, space-separated.
+    CADDY_TRUSTED_PROXIES: "${CADDY_TRUSTED_PROXIES:-}"
+    MINIAPP_SCRIPT_SOURCE: "${MINIAPP_SCRIPT_SOURCE:-}"
+    MINIAPP_FRAME_ANCESTORS: "${MINIAPP_FRAME_ANCESTORS:-}"
+    # TLS_MODE=tunnel only: fixed peers on the dedicated internal ingress
+    # bridge. Caddy trusts CF-Connecting-IP only from the cloudflared /32.
+    TUNNEL_CLOUDFLARED_IP: "${TUNNEL_CLOUDFLARED_IP:-172.31.255.2}"
+    TUNNEL_CADDY_IP: "${TUNNEL_CADDY_IP:-172.31.255.3}"
+    # Optional Let's Encrypt contact (wildcard). Comment-trick:
+    # expands to an `email <addr>` directive when ACME_EMAIL is set, empty
+    # otherwise — see caddy/Caddyfile.wildcard's global block.
+    ACME_EMAIL_LINE: ${ACME_EMAIL:+email ${ACME_EMAIL}}
+    # SPA serving (see caddy/routes.caddy). Prod defaults reverse-proxy the
+    # frontend container; .env.dev.example flips these to static file serving
+    # from /srv/dist (vite `pnpm watch` output).
+    SPA_ROOT_LINE: "${SPA_ROOT_LINE:-#}"
+    SPA_SERVE_LINE: "${SPA_SERVE_LINE:-reverse_proxy frontend:80}"
+    SPA_SERVE_LINE2: "${SPA_SERVE_LINE2:-#}"
+    # wildcard mode (DNS-01)
+    DNS_PROVIDER: ${DNS_PROVIDER:-}
+    DNS_API_TOKEN: ${DNS_API_TOKEN:-}
+    # manual (BYO cert) mode — paths inside the mounted cert dir (/certs)
+    TLS_CERT_FILE: ${TLS_CERT_FILE:-/certs/cert.pem}
+    TLS_KEY_FILE: ${TLS_KEY_FILE:-/certs/key.pem}
+  command: caddy run --config /etc/caddy/Caddyfile.${TLS_MODE:?set TLS_MODE in .env} --adapter caddyfile
+  extra_hosts:
+    # Lets the in-container caddy reach a native airlock binary on the host
+    # (`make dev`). Harmless in a full-container deploy.
+    - "host.docker.internal:host-gateway"
+  volumes:
+    # Whole caddy/ dir so `import routes.caddy` resolves next to the mode file.
+    - ./caddy:/etc/caddy:ro
+    # Static SPA for native dev (TLS_MODE-independent). Bind auto-creates an
+    # empty dir on a fresh clone; unused in container deploys (reverse_proxy).
+    - ./frontend/dist:/srv/dist:ro
+    # BYO cert dir for manual mode; inert otherwise. MUST be a top-level target
+    # (not under /etc/caddy) — /etc/caddy is a read-only mount, so Docker can't
+    # create a nested mountpoint beneath it.
+    - ${TLS_CERT_DIR:-./certs}:/certs:ro
+    - caddy-data:/data
+    - caddy-config:/config
+  restart: unless-stopped
+
+services:
+  postgres:
+    # pgvector/pgvector ships official Postgres images with the `vector`
+    # extension preinstalled. Tag tracks the upstream Postgres major
+    # (pg17 ⇒ Postgres 17). Operators who don't want pgvector can
+    # downgrade to `postgres:17-alpine`; the 02-pgvector.sh init script
+    # tolerates a missing extension and the rest of the bootstrap still
+    # succeeds.
+    image: pgvector/pgvector:pg17
+    # Bundled Postgres only runs when the `bundled-db` profile is active
+    # (the .env.example default). To use an external Postgres, drop
+    # bundled-db from COMPOSE_PROFILES and set DATABASE_URL / DB_HOST /
+    # DB_HOST_AGENT / DB_PORT_AGENT in .env. This service then stays inactive
+    # and Airlock talks to the external instance.
+    profiles: ["bundled-db"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airlock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      AIRLOCK_DB_PASSWORD: ${AIRLOCK_DB_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-airlock}
+    entrypoint: ["/airlock/check-postgres-passwords.sh"]
+    command: ["postgres"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # First-boot bootstrap: creates the create_agent_role() helper
+      # the airlock builder needs to provision per-agent roles. The
+      # postgres image runs files in /docker-entrypoint-initdb.d/
+      # exactly once when the data dir is empty.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/check-postgres-passwords.sh:/airlock/check-postgres-passwords.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-airlock}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    # On both networks: infra (airlock process) + agents (per-agent scoped
+    # DB access). rustfs/caddy/frontend stay off `agents`.
+    networks: [default, agents]
+    labels:
+      run.airlock.agent-network-access: ${AIRLOCK_INSTANCE_ID:-airlock}
+      run.airlock.agent-network-aliases: postgres
+
+  postgres-bootstrap:
+    image: pgvector/pgvector:pg17
+    profiles: ["bundled-db"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_USER: ${POSTGRES_USER:-airlock}
+      POSTGRES_DB: ${POSTGRES_DB:-airlock}
+      AIRLOCK_DB_PASSWORD: ${AIRLOCK_DB_PASSWORD:-}
+    entrypoint: ["/bin/bash", "/bootstrap/01-create-agent-role-fn.sh"]
+    volumes:
+      - ./db/init:/bootstrap:ro
+    restart: "no"
+
+  # Fixed-destination relay for external Postgres. Runtime agents remain on
+  # internal per-agent networks and can reach only this listener; TLS and the
+  # scoped Postgres role continue end-to-end through the byte relay.
+  postgres-agent-relay:
+    image: alpine/socat:1.8.0.3
+    profiles: ["external-db"]
+    command:
+      - "TCP-LISTEN:5432,fork,reuseaddr"
+      - "TCP:${DB_HOST:-postgres}:${DB_PORT:-5432}"
+    restart: unless-stopped
+    networks: [default, agents]
+    labels:
+      run.airlock.agent-network-access: ${AIRLOCK_INSTANCE_ID:-airlock}
+      run.airlock.agent-network-aliases: postgres-agent-relay
+
+  # RustFS — S3-compatible object store. Airlock auto-creates the bucket
+  # on first connect, so no init sidecar is needed.
+  rustfs:
+    image: rustfs/rustfs:latest
+    # Bundled object store, gated independently of Postgres so you can bundle one
+    # and BYO the other. For an external S3/RustFS, drop bundled-s3 from
+    # COMPOSE_PROFILES and set S3_URL / S3_URL_PUBLIC in .env.
+    profiles: ["bundled-s3"]
+    environment:
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      # Single-node single-disk mode (one endpoint, no erasure coding).
+      # Self-host airlock puts the data on one docker volume backed by
+      # one host disk; multi-endpoint erasure striping would be theatre
+      # on a single disk and RustFS refuses that config by default.
+      # Real durability comes from whatever backs the host disk (RAID,
+      # cloud block-store replication, backups), not from RustFS
+      # striping. Operators running airlock against a true multi-disk
+      # RustFS cluster should switch this to multi-endpoint mode and
+      # bind-mount each endpoint to a distinct physical disk.
+      RUSTFS_VOLUMES: "/data/rustfs0"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-airlock}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required — generate one with openssl rand -hex 32}
+    volumes:
+      - rustfsdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Bootstrap services: build agent-builder and agent-base images and exit.
+  # Airlock extracts /libs/ from agent-builder at startup, and the agent
+  # build pipeline launches user agents from agent-base. Both must exist
+  # as tagged images on the host before airlock starts.
+  #
+  # Image lifecycle:
+  #   docker compose pull            — fetch the published images for
+  #                                    this release tag.
+  #   docker compose up -d           — pulls if missing, then starts.
+  #   docker compose up -d --build   — always builds locally and tags
+  #                                    as the image name (bypasses the
+  #                                    registry — for dev / forks /
+  #                                    air-gapped, or in the brief
+  #                                    window between `git tag` and CI
+  #                                    finishing the publish).
+  #
+  # Public defaults track the source release. Registry deployments supply every
+  # release image by digest through compose.sh and .airlock-release.env.
+  agent-builder-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent-builder
+    image: ${AGENT_BUILDER_IMAGE:-ghcr.io/airlockrun/airlock-agent-builder:v0.8.15}
+    command: ["true"]
+    restart: "no"
+
+  agent-base-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent-base
+    image: ${AGENT_BASE_IMAGE:-ghcr.io/airlockrun/airlock-agent-base:v0.8.15}
+    command: ["true"]
+    restart: "no"
+
+  js-executor-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.js-executor
+    image: ${JS_EXECUTOR_IMAGE:-ghcr.io/airlockrun/airlock-js-executor:v0.8.15}
+    entrypoint: ["/usr/local/bin/js-executor-check"]
+    command: []
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    restart: "no"
+
+  # Rootless BuildKit daemon. airlock builds agent images through this (via
+  # BUILDKIT_HOST=tcp://buildkitd:1234 + a remote buildx builder) instead of
+  # the host's root dockerd, so an agent's untrusted setup.sh runs as root
+  # *inside* buildkitd — an unprivileged uid on the host. Listens on TCP (not
+  # a unix socket: the rootless uid can't bind a socket in a root-owned shared
+  # volume). Unauthenticated, but only reachable on the internal `default`
+  # network — NOT published to the host and NOT on the agents network, so no
+  # agent or external client can reach it. (mTLS is a possible follow-up.)
+  # Needs unconfined seccomp/apparmor + /dev/fuse for rootless overlayfs,
+  # scoped to this container.
+  buildkitd:
+    image: moby/buildkit:rootless
+    # Opt-in: only runs when the `buildkit` profile is active (install.sh
+    # enables it after confirming the host supports rootless userns). Without
+    # it, BUILDKIT_HOST is empty and airlock uses the legacy host docker build.
+    profiles: ["buildkit"]
+    # --oci-worker-no-process-sandbox: skip the per-RUN-step pid/proc
+    # sandbox, which can't nest inside a container host (the build would
+    # fail mounting /proc). Still fully rootless. Drop it on a bare-metal/VM
+    # host if you want the extra per-step isolation.
+    command:
+      - "--addr"
+      - "tcp://0.0.0.0:1234"
+      - "--oci-worker-no-process-sandbox"
+      - "--oci-worker-gc"
+      - "--oci-worker-gc-keepstorage=${BUILDKIT_CACHE_LIMIT:-7168}"
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/fuse
+    volumes:
+      - buildkit-state:/home/user/.local/share/buildkit
+    restart: unless-stopped
+
+  airlock:
+    build:
+      context: .
+      dockerfile: Dockerfile.airlock
+    image: ${AIRLOCK_IMAGE:-ghcr.io/airlockrun/airlock:v0.8.15}
+    depends_on:
+      # required:false — when a service's profile is inactive (external Postgres
+      # via bundled-db off, external S3 via bundled-s3 off) it doesn't start and
+      # airlock proceeds without waiting (it connects to the external
+      # DATABASE_URL / S3_URL instead). When the profile is active the service
+      # starts and airlock waits for healthy.
+      postgres:
+        condition: service_healthy
+        required: false
+      postgres-bootstrap:
+        condition: service_completed_successfully
+        required: false
+      rustfs:
+        condition: service_healthy
+        required: false
+      agent-builder-image:
+        condition: service_completed_successfully
+      agent-base-image:
+        condition: service_completed_successfully
+      js-executor-image:
+        condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # DATABASE_URL defaults to the bundled Postgres; set it in .env to point
+      # at an external instance. DB_HOST / DB_HOST_AGENT / DB_SSL_MODE feed the
+      # per-agent schema DSNs (assembled separately from DATABASE_URL).
+      DATABASE_URL: "${DATABASE_URL:-postgres://airlock_app:${AIRLOCK_DB_PASSWORD:-}@${DB_HOST:-postgres}:5432/${POSTGRES_DB:-airlock}?sslmode=${DB_SSL_MODE:-disable}}"
+
+      # Per-agent schema connections (agents reach Postgres at the same
+      # hostname inside the network).
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_HOST_AGENT: ${DB_HOST_AGENT:-postgres}
+      DB_PORT: "${DB_PORT:-5432}"
+      DB_PORT_AGENT: "${DB_PORT_AGENT:-5432}"
+      DB_NAME: ${POSTGRES_DB:-airlock}
+      DB_SSL_MODE: ${DB_SSL_MODE:-disable}
+
+      # S3 has two audiences:
+      #   S3_URL        — the airlock process (in-network). Agents never hit
+      #                   S3 directly; their storage goes through airlock's
+      #                   /api/agent/storage API (and they're not on rustfs's
+      #                   network anyway).
+      #   S3_URL_PUBLIC — used when generating presigned URLs that LLM
+      #                   providers (OpenAI, Anthropic, etc.) fetch from
+      #                   the public internet. rustfs:9000 isn't routable
+      #                   externally, so this points at Caddy's
+      #                   s3.{DOMAIN} subdomain which reverse-proxies to
+      #                   rustfs:9000 with Host preserved (so the signed
+      #                   URL validates).
+      S3_URL: ${S3_URL:-http://rustfs:9000}
+      # S3_URL_PUBLIC is the externally-reachable host browsers (and, in
+      # the prod path, LLM providers) hit for presigned media. Defaults
+      # to `https://s3.${DOMAIN}` to match caddy/routes.caddy, but
+      # `.env` can override it to carry a non-default port (e.g. when
+      # the laptop overlay fronts Caddy on :8443).
+      S3_URL_PUBLIC: "${S3_URL_PUBLIC:-https://s3.${DOMAIN}}"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-airlock}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required — generate one with openssl rand -hex 32}
+      # Bucket + region default to the bundled RustFS values; set both in .env
+      # for an external S3 (AWS, R2, B2, Mega S4, …). airlock uses path-style
+      # addressing, so a bucket named anything works.
+      S3_BUCKET: ${S3_BUCKET:-airlock}
+      S3_REGION: ${S3_REGION:-us-east-1}
+
+      # Auth secrets (required — fail to start if unset).
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required — generate one with openssl rand -hex 32}"
+      AIRLOCK_LOCAL_USER_CREATION_ENABLED: "${AIRLOCK_LOCAL_USER_CREATION_ENABLED:-true}"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:?ENCRYPTION_KEY is required — generate one with openssl rand -hex 32}"
+      ENCRYPTION_KEY_OLD: ${ENCRYPTION_KEY_OLD:-}
+      # Maintenance-only stop-all key rotation. Normal startup never rewrites
+      # persisted secret key IDs.
+      ENCRYPTION_KEY_REWRAP: "${ENCRYPTION_KEY_REWRAP:-false}"
+      REVERSE_PROXY_AUTH_SECRET: "${REVERSE_PROXY_AUTH_SECRET:?REVERSE_PROXY_AUTH_SECRET is required — generate one with openssl rand -hex 32}"
+
+      # Public URL + agent subdomain routing.
+      # PUBLIC_URL defaults to https://${DOMAIN} for the standard prod
+      # case; .env can override it to add a port (laptop overlay on a
+      # non-default Caddy port). The airlock backend reads scheme+port
+      # from this when building per-agent {slug}.AGENT_DOMAIN URLs so
+      # signed asset URLs match what Caddy actually serves.
+      PUBLIC_URL: "${PUBLIC_URL:-https://${DOMAIN:?DOMAIN is required — your public domain like airlock.example.com}}"
+      TLS_MODE: ${TLS_MODE}
+      AGENT_DOMAIN: ${DOMAIN}
+      API_URL_AGENT: ${API_URL_AGENT:-http://airlock:8080}
+      FORCE_INLINE_ATTACHMENTS: "${FORCE_INLINE_ATTACHMENTS:-false}"
+
+      # Namespaces every Docker resource this airlock owns (agent/builder
+      # container names, agent image labels, build-cache volumes) so
+      # instances sharing the host Docker daemon never see or reap each
+      # other's resources. The default suits a single instance; running a
+      # second stack on the same daemon means giving it a DISTINCT value
+      # (e.g. INSTANCE_ID=prod in that stack's .env).
+      AIRLOCK_INSTANCE_ID: ${AIRLOCK_INSTANCE_ID:-airlock}
+
+      # Container orchestration networks. DOCKER_NETWORK carries infra and
+      # toolserver/build containers. AGENT_NETWORK is the internal dependency
+      # seed; each runtime gets its own internet-capable managed network.
+      DOCKER_NETWORK: ${DOCKER_NETWORK:-airlock}
+      AGENT_NETWORK: ${AGENT_NETWORK:-airlock-agents}
+      AGENT_NETWORK_PER_AGENT: "${AGENT_NETWORK_PER_AGENT:-true}"
+      # Brokered clients may reach public HTTPS plus explicitly configured
+      # non-public CIDRs. Provider endpoints may use HTTP only in those CIDRs.
+      AGENT_HTTP_PRIVATE_CIDRS: "${AGENT_HTTP_PRIVATE_CIDRS-}"
+      # Rootless agent image builds. Empty by default → legacy host
+      # `docker build` (works everywhere). install.sh sets BUILDKIT_HOST to the
+      # buildkitd socket and enables the `buildkit` profile when the host
+      # supports rootless userns. See docs/agent-isolation.md.
+      BUILDKIT_HOST: ${BUILDKIT_HOST-}
+      # Optional agent isolation knobs (install.sh / .env fill these).
+      AGENT_SANDBOX: ${AGENT_SANDBOX-}
+      AGENT_MEMORY_LIMIT: ${AGENT_MEMORY_LIMIT-}
+      # Opt-in toolserver/runtime image overrides. Empty default = airlock
+      # uses config.DefaultAgent{Builder,Base}Image (pinned to airlock.Version,
+      # matched to this release). Set in .env to point at a custom build.
+      AGENT_BUILDER_IMAGE: ${AGENT_BUILDER_IMAGE:-}
+      AGENT_BASE_IMAGE: ${AGENT_BASE_IMAGE:-}
+      JS_EXECUTOR_IMAGE: ${JS_EXECUTOR_IMAGE:-}
+
+      # Codegen workspace lives inside the airlock-data named volume so
+      # that scratch dirs airlock writes are visible to sibling
+      # containers (toolserver, runtime cache warmer) when they bind-
+      # mount the same volume. Without this, docker-in-docker host-path
+      # bind mounts resolve against the host filesystem and fail because
+      # /tmp inside this container isn't visible to the daemon.
+      # In dev (`go run ./cmd/airlock` on host) leave both unset — the
+      # builder falls back to /tmp + bind mounts, which work because
+      # airlock and the daemon share the same FS.
+      AGENT_CODEGEN_PATH: /var/lib/airlock/codegen
+      AGENT_CODEGEN_VOLUME: ${AGENT_CODEGEN_VOLUME:-airlock-data}
+
+      # The secret is the primary trust signal. This CIDR list is a second,
+      # immediate-peer restriction covering native loopback and normal Docker
+      # bridge ranges; untrusted containers do not know the secret.
+      REVERSE_PROXY_TRUSTED_PEERS: "${REVERSE_PROXY_TRUSTED_PEERS:-127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}"
+      REVERSE_PROXY_LIMIT: "${REVERSE_PROXY_LIMIT:-1}"
+      CADDY_TRUSTED_PROXIES: "${CADDY_TRUSTED_PROXIES:-}"
+    volumes:
+      # Persistent: activation_code.txt, libs cache extracted from agent-builder.
+      - airlock-data:/var/lib/airlock
+      # Required for launching agent containers. This grants root-equivalent
+      # on the selected daemon. The container path stays stable when the host
+      # uses a rootless or otherwise non-standard Docker socket.
+      - type: bind
+        source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    # On both networks: infra (reach rustfs/caddy/postgres) + agents (so
+    # agent containers can reach airlock:8080 on their managed networks).
+    networks: [default, agents]
+    labels:
+      run.airlock.agent-network-access: ${AIRLOCK_INSTANCE_ID:-airlock}
+      run.airlock.agent-network-aliases: airlock
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: ${FRONTEND_IMAGE:-ghcr.io/airlockrun/airlock-frontend:v0.8.15}
+    restart: unless-stopped
+
+  caddy:
+    <<: *caddy-common
+    profiles: ["caddy-published"]
+    ports:
+      # 80/443 for Caddy-terminated TLS. .env can override either host bind.
+      # PUBLIC_URL must carry any non-default port so signed URLs validate.
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+
+  caddy-proxy:
+    <<: *caddy-common
+    profiles: ["caddy-proxy"]
+    ports:
+      # The external reverse proxy owns public HTTP/TLS. Only its local
+      # plaintext upstream is exposed by this service.
+      - "127.0.0.1:${PROXY_HTTP_PORT:-4280}:80"
+
+  caddy-local:
+    <<: *caddy-common
+    profiles: ["caddy-local"]
+    ports:
+      # Local mode is IPv4-loopback-only by construction and has no TLS port.
+      - "127.0.0.1:${HTTP_PORT:-42080}:80"
+
+  caddy-private:
+    <<: *caddy-common
+    profiles: ["caddy-private"]
+    networks:
+      default:
+        aliases:
+          - caddy
+      tunnel-ingress:
+        ipv4_address: ${TUNNEL_CADDY_IP:-172.31.255.3}
+        aliases:
+          - caddy
+
+  # Cloudflare Tunnel sidecar — only with COMPOSE_PROFILES=cloudflared (TLS_MODE=
+  # tunnel). Dials out to Cloudflare and forwards public hostnames to caddy
+  # over a dedicated internal bridge; CF terminates TLS at its edge. Its other
+  # network provides internet egress without exposing the infrastructure
+  # network. Route DOMAIN, *.DOMAIN, and s3.DOMAIN to http://caddy:80 in the CF
+  # Zero-Trust dashboard.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflared"]
+    # Plain ${TUNNEL_TOKEN} (not :?): compose interpolates this even when the
+    # cloudflared profile is inactive, so a hard-require would break every other
+    # mode's `compose config`. Set TUNNEL_TOKEN in .env for tunnel mode;
+    # cloudflared exits with a clear error on an empty token.
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${TUNNEL_TOKEN:-}"]
+    restart: unless-stopped
+    networks:
+      tunnel-ingress:
+        ipv4_address: ${TUNNEL_CLOUDFLARED_IP:-172.31.255.2}
+      tunnel-egress:
+        gw_priority: 1
+
+# `default` (airlock) carries all infra. `agents` carries
+# only trusted dependency containers. Airlock creates one internet-capable
+# bridge per runtime and attaches the labeled dependencies from `agents`;
+# runtimes never join this shared seed network. Toolserver/build containers stay
+# on `default`.
+# Tunnel mode adds an internal, fixed-address ingress bridge shared only by
+# Caddy and cloudflared plus a cloudflared-only egress bridge.
+# See airlock/docs/agent-isolation.md.
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-airlock}
+  agents:
+    name: ${AGENT_NETWORK:-airlock-agents}
+    internal: true
+  tunnel-ingress:
+    name: ${TUNNEL_INGRESS_NETWORK:-airlock-tunnel-ingress}
+    internal: true
+    ipam:
+      config:
+        - subnet: ${TUNNEL_INGRESS_SUBNET:-172.31.255.0/29}
+  tunnel-egress:
+
+volumes:
+  pgdata:
+  rustfsdata:
+  buildkit-state:   # rootless buildkitd cache + state (GC target in MiB: BUILDKIT_CACHE_LIMIT, default 7168)
+  caddy-data:    # CRITICAL: Let's Encrypt cert cache. Don't delete or you'll re-issue all certs and may hit rate limits.
+  caddy-config:
+  airlock-data:
+    # Pin the env-selected name so docker-in-docker siblings (toolserver,
+    # warm cache) mount the same volume airlock itself uses.
+    name: ${AGENT_CODEGEN_VOLUME:-airlock-data}

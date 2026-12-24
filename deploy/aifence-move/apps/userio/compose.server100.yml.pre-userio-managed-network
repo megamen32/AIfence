@@ -1,0 +1,17 @@
+services:
+  userio:
+    platform: linux/amd64
+    image: userio-airlock:56c66260-mcp-oauth-amd64
+    environment:
+      USERIO_AIRLOCK_OAUTH_BASE: https://move.aifence.bezrabotnyi.com
+      USERIO_AIRLOCK_OAUTH_AUTHORIZE: https://move.aifence.bezrabotnyi.com/authorize
+      USERIO_AIRLOCK_OAUTH_CALLBACK: https://move.aifence.bezrabotnyi.com/api/v1/credentials/oauth/callback
+    volumes:
+      - bootstrap:/run/userio-bootstrap:ro
+  mcp-local:
+    platform: linux/amd64
+    network_mode: container:aifence-move-airlock-1
+volumes:
+  bootstrap:
+    external: true
+    name: userio-airlock-standalone-move_bootstrap

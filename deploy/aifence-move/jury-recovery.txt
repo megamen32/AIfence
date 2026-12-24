@@ -1,0 +1,6 @@
+Baserow panel DNS failure after agent network replacement.
+Reproduced by detaching the backend from the Airlock agent network. Agent getent hosts baserow exited 2.
+Installed keep-baserow.py as a detached single-instance process. It reconciles both named networks every three seconds. Host reboot requires relaunch.
+Retest: lookup returned 10.240.4.197, including after docker restart of the Baserow agent. Both endpoint alias lists contained baserow.
+Prewarm: prewarm-panels.sh ran for Product Manager and Competitor Research.
+Mac browser receipts: /tmp/ssync/jury-leo1myea.

@@ -1,0 +1,16 @@
+{
+    admin off
+    auto_https off
+}
+:42193 {
+    bind 127.0.0.1
+    @mcp path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-authorization-server /register /token
+    handle @mcp {
+        reverse_proxy http://userio-dion-empty:18093 {
+            header_up Host localhost:42193
+        }
+    }
+    handle {
+        respond 404
+    }
+}
