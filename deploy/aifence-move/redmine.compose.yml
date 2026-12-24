@@ -1,0 +1,64 @@
+name: aifence-personal-redmine
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: redmine
+      POSTGRES_USER: redmine
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    volumes:
+      - database:/var/lib/postgresql/data
+    secrets:
+      - db-password
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redmine -d redmine"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redmine:
+    image: redmine:6.1.6-alpine3.23
+    container_name: aifence-personal-redmine
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      REDMINE_PLUGINS_MIGRATE: "1"
+      REDMINE_DB_POSTGRES: database
+      REDMINE_DB_DATABASE: redmine
+      REDMINE_DB_USERNAME: redmine
+      REDMINE_DB_PASSWORD_FILE: /run/secrets/db-password
+      REDMINE_SECRET_KEY_BASE_FILE: /run/secrets/rails-secret
+    volumes:
+      - files:/usr/src/redmine/files
+      - ./plugins/airlock_sso:/usr/src/redmine/plugins/airlock_sso
+      - ./sso-public.pem:/run/airlock-sso/public.pem:ro
+    secrets:
+      - db-password
+      - rails-secret
+    networks:
+      - backend
+      - airlock-app
+    healthcheck:
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit(Net::HTTP.get_response(URI('http://127.0.0.1:3000/login')).code=='200' ? 0 : 1)"]
+      start_period: 180s
+      interval: 15s
+      timeout: 8s
+      retries: 6
+volumes:
+  database:
+  files:
+networks:
+  backend:
+    internal: true
+  airlock-app:
+    external: true
+    name: aifence-agent-net-358285c9-3347-436e-812d-55c6d3a61e73
+secrets:
+  db-password:
+    file: "/Users/user/Library/Application Support/airlock-redmine/db-password"
+  rails-secret:
+    file: "/Users/user/Library/Application Support/airlock-redmine/rails-secret"

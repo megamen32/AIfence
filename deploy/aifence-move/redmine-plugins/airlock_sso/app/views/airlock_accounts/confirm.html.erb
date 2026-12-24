@@ -1,0 +1,7 @@
+<h2>Подключить аккаунт Redmine</h2>
+<div class="box">
+  <p>Подтверждён вход в аккаунт <strong><%= @native_user.name %> (<%= @native_user.login %>)</strong>.</p>
+  <p>После привязки Airlock и ИИ будут работать от имени этого аккаунта с его правами.</p>
+  <%= button_to 'Подключить аккаунт', '/airlock/account/confirm', method: :post %>
+  <p><%= link_to 'Вернуться к текущему аккаунту', airlock_account_path %></p>
+</div>

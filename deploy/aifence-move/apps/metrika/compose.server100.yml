@@ -1,0 +1,5 @@
+services:
+  metrika-mcp:
+    platform: linux/amd64
+    image: aifence-metrika-metrika-mcp:server100
+    network_mode: container:aifence-move-airlock-1

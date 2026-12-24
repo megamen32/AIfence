@@ -1,0 +1,28 @@
+# TLS_MODE=local - plain HTTP on the loopback-only Compose service.
+{
+	auto_https off
+}
+
+import routes.caddy
+
+(proxy_airlock) {
+	reverse_proxy {$AIRLOCK_UPSTREAM} {
+		header_up X-Airlock-Proxy-Auth {$REVERSE_PROXY_AUTH_SECRET}
+	}
+}
+
+http://{$DOMAIN} {
+	import apex_routes http
+}
+
+http://s3.{$DOMAIN} {
+	import s3_routes
+}
+
+http://*.{$DOMAIN} {
+	import market-iframe.caddy
+	request_header -X-Airlock-Proxy-Auth
+	import baseline_security_headers
+	import preview_embedding_headers http
+	import proxy_airlock
+}

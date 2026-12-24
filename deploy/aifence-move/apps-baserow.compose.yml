@@ -1,0 +1,25 @@
+# Native Baserow, reachable only through the authenticated Airlock application.
+services:
+  baserow:
+    image: baserow/baserow:2.4.3
+    platform: ${BASEROW_PLATFORM:-linux/arm64}
+    environment:
+      BASEROW_PUBLIC_URL: ${BASEROW_PUBLIC_URL:?Set the Airlock application origin}
+      BASEROW_FRONTEND_COOKIE_PREFIX: aifence_baserow
+    volumes:
+      - data:/baserow/data
+    networks:
+      aifence_private:
+        aliases: [baserow]
+      app_private:
+        aliases: [baserow]
+    restart: unless-stopped
+volumes:
+  data:
+networks:
+  app_private:
+    external: true
+    name: airlock-agent-net-37aa7358-942e-44c4-acd0-b971e83e0ce9
+  aifence_private:
+    external: true
+    name: aifence-agent-net-37aa7358-942e-44c4-acd0-b971e83e0ce9

@@ -1,0 +1,14 @@
+<h2>Аккаунт Redmine</h2>
+<p>Airlock и инструменты ИИ используют один и тот же аккаунт Redmine.</p>
+<div class="box">
+  <p><strong>Текущий аккаунт:</strong> <%= User.current.name %> (<%= User.current.login %>)</p>
+  <p><strong>Режим:</strong> <%= @identity.native_user_id ? 'Привязанный аккаунт Redmine' : 'Автоматический аккаунт Airlock' %></p>
+  <%= button_to 'Войти в существующий аккаунт Redmine', '/airlock/account/start', method: :post %>
+  <% if @identity.native_user_id %>
+    <%= button_to 'Вернуться к автоматическому аккаунту Airlock', '/airlock/account/unlink', method: :post %>
+  <% end %>
+  <% if @identity.link_nonce.present? %>
+    <%= button_to 'Отменить попытку входа', '/airlock/account/cancel', method: :post %>
+  <% end %>
+</div>
+<p>При привязке сохраняются проекты, задачи и права существующего аккаунта. Пароль остаётся в штатной форме Redmine. Автоматический аккаунт и его данные не удаляются.</p>

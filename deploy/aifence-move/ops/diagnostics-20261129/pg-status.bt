@@ -1,0 +1,9 @@
+
+tracepoint:signal:signal_deliver /cgroup==cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope")/ { @sig[tid]=args->sig; }
+tracepoint:sched:sched_process_exit /cgroup==cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope")/ {
+  $t=(struct task_struct *)curtask;
+  if ($t->exit_code==512) {
+    time("%T "); printf("ns=%d host=%d comm=%s sig=%d\n",$t->thread_pid->numbers[1].nr,tid,comm,@sig[tid]);
+  }
+  delete(@sig[tid]);
+}

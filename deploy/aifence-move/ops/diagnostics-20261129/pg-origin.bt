@@ -1,0 +1,4 @@
+
+tracepoint:syscalls:sys_enter_exit_group
+/cgroup == cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope") && args->error_code == 2 && comm == "postgres"/
+{ time("%H:%M:%S "); printf("exit2 pid=%d stack=%s\n",pid,ustack(perf,20)); }

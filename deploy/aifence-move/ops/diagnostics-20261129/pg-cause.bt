@@ -1,0 +1,8 @@
+
+tracepoint:sched:sched_process_fork /cgroup==cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope")/ { @child[args->child_pid]=1; }
+tracepoint:signal:signal_generate /@child[args->pid] && (args->sig==2 || args->sig==3 || args->sig==14 || args->sig==15)/
+{ @sender[args->pid]=comm; @senderpid[args->pid]=pid; @generated[args->pid]=args->sig; }
+tracepoint:signal:signal_deliver /cgroup==cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope")/ { @last[tid]=args->sig; }
+tracepoint:syscalls:sys_enter_exit_group /cgroup==cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope") && args->error_code==2 && comm=="postgres"/
+{ time("%T "); printf("pid=%d lastsig=%d gen=%d sender=%s senderpid=%d\n",tid,@last[tid],@generated[tid],@sender[tid],@senderpid[tid]); }
+tracepoint:sched:sched_process_exit /@child[tid]/ { delete(@child[tid]);delete(@sender[tid]);delete(@senderpid[tid]);delete(@generated[tid]);delete(@last[tid]); }
