@@ -1,0 +1,6 @@
+services:
+  airlock: {platform: linux/amd64}
+  frontend: {platform: linux/amd64}
+  postgres: {platform: linux/amd64}
+  postgres-bootstrap: {platform: linux/amd64}
+  caddy-proxy: {platform: linux/amd64}
