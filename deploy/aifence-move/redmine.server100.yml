@@ -1,0 +1,17 @@
+services:
+  database: {platform: linux/amd64}
+  redmine:
+    platform: linux/amd64
+    networks: [backend, airlock-app, airlock-managed]
+    volumes:
+      - files:/usr/src/redmine/files
+      - '/home/roomhacker/aifence-move/redmine-plugins/airlock_sso:/usr/src/redmine/plugins/airlock_sso'
+      - '/home/roomhacker/aifence-move/redmine-sso-public.pem:/run/airlock-sso/public.pem:ro'
+    secrets: [db-password, rails-secret]
+secrets:
+  db-password: {file: '/home/roomhacker/aifence-move/secrets/redmine-db-password'}
+  rails-secret: {file: '/home/roomhacker/aifence-move/secrets/redmine-rails-secret'}
+networks:
+  airlock-managed:
+    external: true
+    name: airlock-agent-net-358285c9-3347-436e-812d-55c6d3a61e73

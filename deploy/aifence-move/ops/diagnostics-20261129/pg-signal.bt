@@ -1,0 +1,6 @@
+
+tracepoint:sched:sched_process_fork /cgroup == cgroupid("/sys/fs/cgroup/system.slice/docker-22fd889fafc2da2679e0477d0d9e70140ce4305a07997eca66728c5969b5a1c2.scope")/
+{ @pg[args->child_pid]=1; }
+tracepoint:sched:sched_process_exit /@pg[pid]/ { delete(@pg[pid]); }
+tracepoint:signal:signal_generate /args->sig == 3 && @pg[args->pid]/
+{ time("%H:%M:%S "); printf("sender=%s sender_pid=%d target_pid=%d code=%d\n",comm,pid,args->pid,args->code); }

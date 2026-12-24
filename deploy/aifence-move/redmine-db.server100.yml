@@ -1,0 +1,5 @@
+services:
+  database: {platform: linux/amd64}
+secrets:
+  db-password: {file: '/home/roomhacker/aifence-move/secrets/redmine-db-password'}
+  rails-secret: {file: '/home/roomhacker/aifence-move/secrets/redmine-rails-secret'}

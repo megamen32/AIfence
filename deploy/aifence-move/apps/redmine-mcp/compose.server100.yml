@@ -1,0 +1,6 @@
+services:
+  redmine-mcp: {platform: linux/amd64}
+networks:
+  aifence: {external: true, name: airlock}
+  redmine: {external: true, name: aifence-move-redmine_backend}
+  connector: {external: true, name: aifence-redmine-mcp_connector}
