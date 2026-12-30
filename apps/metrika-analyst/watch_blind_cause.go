@@ -138,21 +138,37 @@ type causeRule struct {
 
 var causeRules = []causeRule{
 	{"traffic_quality", "visits_up_with_bounce_up_and_flat_orders", func(ch map[string]BlindCauseMetric, _ int) (float64, []string) {
-		v, b, d, o := ch["visits"], ch["bounce_rate"], ch["avg_visit_duration"], ch["orders"]
+		v, hasVisits := ch["visits"]
+		b, hasBounce := ch["bounce_rate"]
+		d, hasDuration := ch["avg_visit_duration"]
+		o, hasOrders := ch["orders"]
+		if !hasVisits || !hasBounce || !hasDuration || !hasOrders {
+			return 0, nil
+		}
 		if v.ChangePct >= 40 && b.ChangePct >= 30 && d.ChangePct <= -30 && math.Abs(o.ChangePct) <= 15 {
 			return v.ChangePct, []string{"visits", "bounce_rate", "avg_visit_duration", "orders"}
 		}
 		return 0, nil
 	}},
 	{"masked_multi_cause_regression", "traffic_up_while_checkouts_fall", func(ch map[string]BlindCauseMetric, _ int) (float64, []string) {
-		v, c, o, b := ch["visits"], ch["checkouts"], ch["orders"], ch["bounce_rate"]
+		v, hasVisits := ch["visits"]
+		c, hasCheckouts := ch["checkouts"]
+		o, hasOrders := ch["orders"]
+		b, hasBounce := ch["bounce_rate"]
+		if !hasVisits || !hasCheckouts || !hasOrders || !hasBounce {
+			return 0, nil
+		}
 		if v.ChangePct >= 25 && c.ChangePct <= -15 && o.ChangePct <= -15 && math.Abs(b.ChangePct) < 20 {
 			return -c.ChangePct + v.ChangePct/4, []string{"visits", "cart_additions", "checkouts", "orders"}
 		}
 		return 0, nil
 	}},
 	{"late_event_delivery", "orders_fall_at_extract_tail_while_checkouts_hold", func(ch map[string]BlindCauseMetric, tail int) (float64, []string) {
-		c, o := ch["checkouts"], ch["orders"]
+		c, hasCheckouts := ch["checkouts"]
+		o, hasOrders := ch["orders"]
+		if !hasCheckouts || !hasOrders {
+			return 0, nil
+		}
 		if tail <= 3 && o.ChangePct <= -30 && math.Abs(c.ChangePct) <= 15 {
 			return -o.ChangePct, []string{"checkouts", "orders", "revenue"}
 		}
