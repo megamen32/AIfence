@@ -111,3 +111,38 @@ func TestSourceWatchComposition(t *testing.T) {
 		}
 	}
 }
+
+func TestSourceWatchVersionedOutputSchemas(t *testing.T) {
+	m := newAgent().Manifest()
+	var v1, v2 *wire.JobHandlerDef
+	for i := range m.JobHandlers {
+		h := &m.JobHandlers[i]
+		if h.Name != "check_source_watch" {
+			continue
+		}
+		switch h.Version {
+		case 1:
+			v1 = h
+		case 2:
+			v2 = h
+		}
+	}
+	if v1 == nil || v2 == nil {
+		t.Fatalf("source watch versions missing: v1=%v v2=%v", v1 != nil, v2 != nil)
+	}
+	const legacyHash = "132ee923ff52ce29acead70a5fbb2b26d99c4a2a0001dcfad33a4f8aaf2a5f77"
+	if v1.OutputSchemaHash != legacyHash {
+		t.Fatalf("check_source_watch@v1 output schema changed: %s", v1.OutputSchemaHash)
+	}
+	for _, field := range []string{"\"status\"", "\"analysis_run_id\""} {
+		if !strings.Contains(string(v1.OutputSchema), field) {
+			t.Fatalf("v1 schema omits %s: %s", field, v1.OutputSchema)
+		}
+	}
+	if !strings.Contains(string(v1.OutputSchema), "\"additionalProperties\":false") {
+		t.Fatalf("v1 schema must reject extra fields: %s", v1.OutputSchema)
+	}
+	if v2.OutputSchemaHash == v1.OutputSchemaHash {
+		t.Fatal("diagnostic v2 must have a distinct output schema")
+	}
+}

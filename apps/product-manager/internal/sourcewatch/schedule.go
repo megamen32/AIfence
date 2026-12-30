@@ -18,6 +18,15 @@ type JobInput struct {
 	WatchID string `json:"watch_id"`
 	Monday  string `json:"monday"`
 }
+
+// LegacyOutcome is the immutable wire result for check_source_watch@v1.
+// Keep this type separate from Outcome so adding diagnostic fields cannot
+// change the contract used by queued v1 jobs.
+type LegacyOutcome struct {
+	Status        string `json:"status"`
+	AnalysisRunID string `json:"analysis_run_id,omitempty"`
+}
+
 type WatchRef struct {
 	WatchID string `json:"watch_id"`
 }
@@ -68,7 +77,7 @@ type Service struct {
 	queries *db.Queries
 	policy  *agentsdk.EnvVarHandle
 	task    *agentsdk.AgentHandle[ReviewInput, ReviewOutput]
-	job     *agentsdk.JobHandle[JobInput, Outcome]
+	job     *agentsdk.JobHandle[JobInput, LegacyOutcome]
 }
 
 // ApproveHTTP is the protected backend confirmation. It accepts only a
@@ -112,7 +121,8 @@ func Register(a *agentsdk.Agent) *Service {
 		MaxAttempts: 2, MaxConcurrency: 1,
 	})
 	s := &Service{queries: db.New(a.DB()), policy: policy, task: task}
-	s.job = agentsdk.RegisterJob(a, &agentsdk.Job[JobInput, Outcome]{Name: "check_source_watch", Version: 1, Description: "Read explicitly bound source operations for a user's weekly store watch.", Timeout: 2 * time.Minute, MaxAttempts: 3, MaxConcurrency: 2, Handler: s.run})
+	s.job = agentsdk.RegisterJob(a, &agentsdk.Job[JobInput, LegacyOutcome]{Name: "check_source_watch", Version: 1, Description: "Read explicitly bound source operations for a user's weekly store watch.", Timeout: 2 * time.Minute, MaxAttempts: 3, MaxConcurrency: 2, Handler: s.runLegacy})
+	agentsdk.RegisterJob(a, &agentsdk.Job[JobInput, Outcome]{Name: "check_source_watch", Version: 2, Description: "Read explicitly bound source operations for a user's weekly store watch with diagnostics.", Timeout: 2 * time.Minute, MaxAttempts: 3, MaxConcurrency: 2, Handler: s.run})
 	return s
 }
 
@@ -260,6 +270,11 @@ func nextMonday(monday, now time.Time) time.Time {
 		next = next.AddDate(0, 0, 7)
 	}
 	return next
+}
+
+func (s *Service) runLegacy(ctx context.Context, job agentsdk.JobContext, in JobInput) (LegacyOutcome, error) {
+	outcome, err := s.run(ctx, job, in)
+	return LegacyOutcome{Status: outcome.Status, AnalysisRunID: outcome.AnalysisRunID}, err
 }
 
 func (s *Service) run(ctx context.Context, job agentsdk.JobContext, in JobInput) (Outcome, error) {
