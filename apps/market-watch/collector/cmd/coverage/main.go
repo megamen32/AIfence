@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -21,6 +22,7 @@ import (
 type record struct {
 	Source, Kind, URL, State, Name, SKU, At string
 	Offer                                   *catalog.Offer
+	Sitemap                                 bool
 }
 type register map[string]*record
 
@@ -82,7 +84,7 @@ func (r register) competitors(root, source string) error {
 		r.add(source, "семейство", v)
 	}
 	for _, v := range inventory.Variants {
-		r.add(source, "вариант", v)
+		r.add(source, "вариант", v).Sitemap = true
 	}
 	type variant struct{ URL, SKU, Name, Status string }
 	type page struct {
@@ -111,6 +113,11 @@ func (r register) competitors(root, source string) error {
 		} else if kind == "семейство" && row.State == "priced" {
 			row.State = "family_with_prices"
 		}
+		// A standalone product may be its own variant, so item and row
+		// can alias. Preserve the category disposition before assigning the
+		// variant status; otherwise an unclassified hardware/unknown card
+		// can incorrectly appear as a confirmed priced software license.
+		categoryState := row.State
 		for _, v := range p.Variants {
 			if v.URL == "" {
 				continue
@@ -121,7 +128,7 @@ func (r register) competitors(root, source string) error {
 			item.Name = v.Name
 			item.At = p.At
 			if outside {
-				item.State = row.State
+				item.State = categoryState
 			}
 		}
 	}
@@ -165,9 +172,45 @@ func (r register) softline(root string) error {
 		}
 	})
 }
+
+// Only reconcile equivalent URL encodings; do not collapse redirects,
+// different paths or reserved escaped path separators.
+func escapedURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Scheme == "" {
+		return raw
+	}
+	u.RawPath = u.EscapedPath()
+	return u.String()
+}
+
 func (r register) prices(root, source string) error {
+	// SoftMap's sitemap includes literal Unicode while offer links sometimes
+	// use their percent-encoded spelling. Preserve the sitemap identity and
+	// do not create an extra off-sitemap price row for the same URL.
+	aliases := map[string]*record{}
+	ambiguous := map[string]bool{}
+	if source == "softmap" {
+		for _, row := range r {
+			if row.Source != source || row.Kind != "вариант" || !row.Sitemap {
+				continue
+			}
+			key := escapedURL(row.URL)
+			if other := aliases[key]; other != nil && other.URL != row.URL {
+				ambiguous[key] = true
+			}
+			aliases[key] = row
+		}
+	}
 	return each(filepath.Join(root, source, "offers.jsonl"), false, false, func(o catalog.Offer) {
 		row := r.add(source, "вариант", o.URL)
+		if source == "softmap" && !row.Sitemap {
+			key := escapedURL(o.URL)
+			if exact := aliases[key]; exact != nil && !ambiguous[key] {
+				delete(r, source+"|вариант|"+o.URL)
+				row = exact
+			}
+		}
 		row.Offer = &o
 		row.SKU = o.SKU
 		row.Name = o.Name
@@ -207,6 +250,8 @@ func label(s string) string {
 		return "Есть варианты с ценой"
 	case "priced":
 		return "Цена опубликована"
+	case "price_unmatched":
+		return "Цена не сопоставлена с URL"
 	case "no_public_price":
 		return "Нет публичной цены"
 	case "not_product":
@@ -276,6 +321,13 @@ func run(root string) error {
 	for _, src := range []string{"softline", "softmap", "softmagazin"} {
 		if e := r.prices(root, src); e != nil {
 			return e
+		}
+	}
+	// A page status alone is not proof of a public amount at that URL.
+	// Retain the unresolved observation rather than copying a sibling price.
+	for _, row := range r {
+		if row.Kind == "вариант" && row.State == "priced" && row.Offer == nil {
+			row.State = "price_unmatched"
 		}
 	}
 	if err := r.write(filepath.Join(root, "coverage.csv")); err != nil {
