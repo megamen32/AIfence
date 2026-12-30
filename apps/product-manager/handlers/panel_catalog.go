@@ -134,18 +134,34 @@ func markVendors(groups []mapGroup, alerts []views.PulseItem) {
 				p.signalTitle += " · " + alert.Change + " " + alert.Comparison
 			}
 			p.tone = "signal-associated"
-			if alert.Delta != nil {
+			if delta := catalogSignalDelta(alert); delta != nil {
 				switch {
-				case *alert.Delta <= -30:
+				case *delta <= -30:
 					p.tone += " delta-down-high"
-				case *alert.Delta < 0:
+				case *delta < 0:
 					p.tone += " delta-down"
-				case *alert.Delta > 0:
+				case *delta > 0:
 					p.tone += " delta-up"
 				}
 			}
 		}
 	}
+}
+
+func catalogSignalDelta(alert views.PulseItem) *float64 {
+	if alert.Delta != nil {
+		return alert.Delta
+	}
+	value := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(alert.Change), "%"))
+	value = strings.ReplaceAll(value, "−", "-")
+	value = strings.ReplaceAll(value, " ", "")
+	value = strings.ReplaceAll(value, " ", "")
+	value = strings.ReplaceAll(value, ",", ".")
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+		return nil
+	}
+	return &parsed
 }
 
 func matchVendor(groups []mapGroup, vendor, product string) int {

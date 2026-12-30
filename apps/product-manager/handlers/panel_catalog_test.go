@@ -64,3 +64,17 @@ func TestCatalogSearchUsesAirlockSiblingOrigin(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCatalogSignalToneUsesDisplayedChangeWhenDeltaMissing(t *testing.T) {
+	groups := []mapGroup{{name: "Fixture Vendor"}, {name: "Fixture Control"}}
+	markVendors(groups, []views.PulseItem{{
+		Product: "Fixture Product", Vendor: "Fixture Vendor", Change: "−32,7 %",
+		ControlKey: "fixture_control", ControlVendor: "Fixture Control",
+	}})
+	if groups[0].tone != "signal-associated delta-down-high" {
+		t.Fatalf("Fixture Vendor tone = %q", groups[0].tone)
+	}
+	if groups[1].tone != "control-context" {
+		t.Fatalf("Fixture control tone = %q", groups[1].tone)
+	}
+}
